@@ -1,17 +1,22 @@
 {
   "name": "zenstudy-immersive-space",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "ZenStudy 澄境 · 單人沉浸式讀書空間 - 商業設計系自然科學與人工智慧期末專題",
   "main": "index.html",
   "scripts": {
     "start": "npx serve ."
+  },
+  "dependencies": {
+    "pg": "^8.13.1"
   },
   "keywords": [
     "pomodoro",
     "lofi",
     "study-space",
     "ambient-sound",
-    "focus-timer"
+    "focus-timer",
+    "postgresql",
+    "vercel"
   ],
   "author": "鄒粢伃, 謝芸榛 (CD000A 第17組)",
   "license": "MIT"

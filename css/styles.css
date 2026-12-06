@@ -952,6 +952,96 @@ body.zen-mode:hover .zen-exit-pill {
   box-shadow: 0 8px 24px rgba(0,0,0,0.4);
   animation: toastIn 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
+.toast.error {
+  border-color: rgba(251, 113, 133, 0.65);
+  background: rgba(65, 18, 28, 0.9);
+  color: #fecdd3;
+}
+
+/* Cloud Status Pill & Error Banners */
+.cloud-status-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.42rem 0.85rem;
+  background: var(--bg-glass);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border-glass);
+  border-radius: var(--radius-pill);
+  font-size: 0.76rem;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: var(--transition-smooth);
+}
+.cloud-status-pill:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+  color: var(--text-main);
+}
+.cloud-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent-warm);
+}
+.cloud-status-pill.connected .cloud-dot {
+  background: var(--accent-emerald);
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.7);
+}
+.cloud-status-pill.connected {
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.3);
+}
+.cloud-status-pill.error .cloud-dot {
+  background: var(--accent-rose);
+  box-shadow: 0 0 8px rgba(251, 113, 133, 0.7);
+}
+.cloud-status-pill.error {
+  color: #fecdd3;
+  border-color: rgba(251, 113, 133, 0.45);
+}
+
+.drawer-sync-btn {
+  padding: 0.3rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--border-glass-subtle);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  transition: var(--transition-smooth);
+}
+.drawer-sync-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text-main);
+}
+
+.cloud-error-banner {
+  padding: 0.75rem 1rem;
+  background: rgba(225, 29, 72, 0.16);
+  border: 1px solid rgba(251, 113, 133, 0.45);
+  border-radius: var(--radius-md);
+  color: #fecdd3;
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.task-edit-box {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+.task-edit-row {
+  display: flex;
+  gap: 0.4rem;
+  align-items: center;
+}
+.note-sync-badge {
+  font-size: 0.7rem;
+  color: var(--text-subtle);
+}
+.note-sync-badge.error {
+  color: var(--accent-rose);
+}
 @keyframes toastIn {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }

@@ -27,6 +27,10 @@
           <span class="brand-title">ZenStudy 澄境</span>
           <span id="live-clock" class="brand-clock">12:00:00</span>
         </div>
+        <div id="cloud-status-pill" class="cloud-status-pill connecting" title="點擊重新檢查雲端資料庫連線">
+          <span class="cloud-dot"></span>
+          <span id="cloud-status-text">連線雲端中...</span>
+        </div>
       </div>
 
       <!-- Quick Scene Switcher Pills -->
@@ -166,9 +170,13 @@
   <aside id="drawer-tasks" class="slide-drawer" aria-labelledby="tasks-title">
     <div class="drawer-header">
       <h2 id="tasks-title" class="drawer-title"><span>📋</span> 專注任務與目標管理</h2>
-      <button class="drawer-close-btn" data-close="drawer-tasks">✕</button>
+      <div style="display: flex; align-items: center; gap: 0.4rem;">
+        <button id="btn-sync-tasks" class="drawer-sync-btn" title="從雲端重新載入">↻ 同步</button>
+        <button class="drawer-close-btn" data-close="drawer-tasks">✕</button>
+      </div>
     </div>
     <div class="drawer-body">
+      <div id="tasks-cloud-error" class="cloud-error-banner" style="display: none;"></div>
       <!-- Add Task Form -->
       <form id="form-add-task" class="input-group">
         <label class="input-label" for="task-input-title">新增待辦任務</label>
@@ -203,11 +211,15 @@
   <aside id="drawer-notes" class="slide-drawer" aria-labelledby="notes-title">
     <div class="drawer-header">
       <h2 id="notes-title" class="drawer-title"><span>📝</span> 沉浸隨手筆記便箋</h2>
-      <button class="drawer-close-btn" data-close="drawer-notes">✕</button>
+      <div style="display: flex; align-items: center; gap: 0.4rem;">
+        <button id="btn-sync-notes" class="drawer-sync-btn" title="從雲端重新載入">↻ 同步</button>
+        <button class="drawer-close-btn" data-close="drawer-notes">✕</button>
+      </div>
     </div>
     <div class="drawer-body">
+      <div id="notes-cloud-error" class="cloud-error-banner" style="display: none;"></div>
       <div style="display: flex; justify-content: space-between; align-items: center;">
-        <span class="input-label">及時記錄靈感，即刻自動保存</span>
+        <span class="input-label">即時同步至雲端資料庫</span>
         <button id="btn-add-note" class="glass-btn" style="background: var(--accent-warm); color: #000; font-weight: 700;">＋ 新增便箋</button>
       </div>
       <div id="notes-container" class="notes-grid">
@@ -220,9 +232,13 @@
   <aside id="drawer-scenes" class="slide-drawer" aria-labelledby="scenes-title">
     <div class="drawer-header">
       <h2 id="scenes-title" class="drawer-title"><span>🖼️</span> 沉浸場景庫與自訂管理</h2>
-      <button class="drawer-close-btn" data-close="drawer-scenes">✕</button>
+      <div style="display: flex; align-items: center; gap: 0.4rem;">
+        <button id="btn-sync-scenes" class="drawer-sync-btn" title="從雲端重新載入">↻ 同步</button>
+        <button class="drawer-close-btn" data-close="drawer-scenes">✕</button>
+      </div>
     </div>
     <div class="drawer-body">
+      <div id="scenes-cloud-error" class="cloud-error-banner" style="display: none;"></div>
       <!-- Add Custom Scene Form -->
       <details style="background: rgba(255,255,255,0.04); border: 1px solid var(--border-glass-subtle); border-radius: var(--radius-md); padding: 0.8rem;">
         <summary style="cursor: pointer; font-weight: 600; font-size: 0.88rem; color: var(--accent-primary);">＋ 新增個人自訂場景 (圖片 / 動態網址)</summary>
@@ -250,9 +266,13 @@
   <aside id="drawer-stats" class="slide-drawer" aria-labelledby="stats-title">
     <div class="drawer-header">
       <h2 id="stats-title" class="drawer-title"><span>📊</span> 專注數據統計與備份</h2>
-      <button class="drawer-close-btn" data-close="drawer-stats">✕</button>
+      <div style="display: flex; align-items: center; gap: 0.4rem;">
+        <button id="btn-sync-stats" class="drawer-sync-btn" title="從雲端重新載入">↻ 同步</button>
+        <button class="drawer-close-btn" data-close="drawer-stats">✕</button>
+      </div>
     </div>
     <div class="drawer-body">
+      <div id="stats-cloud-error" class="cloud-error-banner" style="display: none;"></div>
       <!-- Stat Metric Cards -->
       <div class="stats-cards-grid">
         <div class="stat-card">

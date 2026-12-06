@@ -1,39 +1,11 @@
 /**
- * ZenStudy - Storage & Data Management Module (CRUD)
- * Handles LocalStorage persistence, backup export/import, and history tracking.
+ * ZenStudy - Cloud Database & Preferences Storage Module (CRUD)
+ * Shared data (Tasks, Notes, Custom Scenes, Focus History) are read/written
+ * strictly through the Vercel Cloud Database API (/api/*).
+ * LocalStorage is ONLY used for personal browser UI/timer preferences.
  */
 
-const STORAGE_KEYS = {
-  TASKS: 'zenstudy_tasks',
-  NOTES: 'zenstudy_notes',
-  CUSTOM_SCENES: 'zenstudy_custom_scenes',
-  HISTORY: 'zenstudy_history',
-  SETTINGS: 'zenstudy_settings',
-  MIXER_PRESETS: 'zenstudy_mixer_presets'
-};
-
-const DEFAULT_TASKS = [
-  { id: 'task-1', title: '閱讀商業設計概論第三章', estimated: 3, completed: 1, tag: '課程', done: false, createdAt: Date.now() - 86400000 },
-  { id: 'task-2', title: '準備期末專案簡報投影片大綱', estimated: 2, completed: 0, tag: '專案', done: false, createdAt: Date.now() - 36000000 },
-  { id: 'task-3', title: '整理本週專注筆記與靈感便箋', estimated: 1, completed: 1, tag: '日常', done: true, createdAt: Date.now() - 7200000 }
-];
-
-const DEFAULT_NOTES = [
-  {
-    id: 'note-1',
-    title: '專注空間美學反思',
-    content: '打造沉浸式體驗的關鍵在於：\n1. 視覺留白與適度暗色調，減少螢幕發光刺激\n2. 自然環境音的層次疊加（如：小雨 + 遠處壁爐）\n3. 即時記錄靈感，不打斷目前的思緒流。',
-    color: 'amber',
-    updatedAt: Date.now() - 3600000
-  },
-  {
-    id: 'note-2',
-    title: '期末 Demo 驗證清單',
-    content: '✓ 檢查 8 款預設場景切換流暢度\n✓ 測試 Web Audio 白噪音混音與音量保存\n✓ 驗證番茄鐘、倒數計時與碼表模式\n✓ 確保任務與便簽 CRUD 完整保存於 LocalStorage',
-    color: 'sage',
-    updatedAt: Date.now() - 7200000
-  }
-];
+const PREF_STORAGE_KEY = 'zenstudy_settings';
 
 const DEFAULT_SETTINGS = {
   pomodoroWork: 25,
@@ -47,7 +19,7 @@ const DEFAULT_SETTINGS = {
   activeSceneId: 'rainy-cafe',
   backgroundBrightness: 65,
   backgroundBlur: 0,
-  activeTaskId: 'task-1'
+  activeTaskId: null
 };
 
 const DEFAULT_BUILTIN_SCENES = [
@@ -125,210 +97,231 @@ const DEFAULT_BUILTIN_SCENES = [
   }
 ];
 
+async function apiRequest(url, options = {}) {
+  let response;
+  try {
+    response = await fetch(url, {
+      cache: 'no-store',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers || {})
+      },
+      ...options
+    });
+  } catch (networkErr) {
+    throw new Error('無法連線至雲端伺服器（請確認目前位於 Vercel 正式環境且網路正常）');
+  }
+
+  let data = null;
+  try {
+    data = await response.json();
+  } catch {
+    throw new Error(`雲端 API 回傳格式異常 (HTTP ${response.status})`);
+  }
+
+  if (!response.ok || (data && data.ok === false)) {
+    throw new Error((data && data.error) || `雲端資料庫操作失敗 (HTTP ${response.status})`);
+  }
+  return data;
+}
+
 const Storage = {
-  // ---- Tasks CRUD ----
+  cache: {
+    tasks: [],
+    notes: [],
+    customScenes: [],
+    history: []
+  },
+
+  async checkHealth() {
+    return apiRequest('/api/health');
+  },
+
+  // ---- Tasks CRUD (Cloud DB) ----
+  async fetchTasks() {
+    const data = await apiRequest('/api/tasks');
+    this.cache.tasks = Array.isArray(data.tasks) ? data.tasks : [];
+    return this.cache.tasks;
+  },
+
   getTasks() {
-    const raw = localStorage.getItem(STORAGE_KEYS.TASKS);
-    if (!raw) {
-      this.saveTasks(DEFAULT_TASKS);
-      return DEFAULT_TASKS;
+    return this.cache.tasks;
+  },
+
+  async addTask(title, estimated = 1, tag = '專案') {
+    const data = await apiRequest('/api/tasks', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: title.trim(),
+        estimated: Number(estimated) || 1,
+        tag: tag.trim() || '專案'
+      })
+    });
+    this.cache.tasks.unshift(data.task);
+    return data.task;
+  },
+
+  async updateTask(id, updates) {
+    const data = await apiRequest('/api/tasks', {
+      method: 'PATCH',
+      body: JSON.stringify({ id, ...updates })
+    });
+    const idx = this.cache.tasks.findIndex(t => t.id === id);
+    if (idx !== -1) {
+      this.cache.tasks[idx] = data.task;
     }
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return DEFAULT_TASKS;
-    }
+    return data.task;
   },
 
-  saveTasks(tasks) {
-    localStorage.setItem(STORAGE_KEYS.TASKS, JSON.stringify(tasks));
+  async toggleTaskDone(id) {
+    const task = this.cache.tasks.find(t => t.id === id);
+    if (!task) throw new Error('找不到該任務');
+    return this.updateTask(id, { done: !task.done });
   },
 
-  addTask(title, estimated = 1, tag = '專案') {
-    const tasks = this.getTasks();
-    const newTask = {
-      id: 'task-' + Date.now(),
-      title: title.trim(),
-      estimated: Number(estimated) || 1,
-      completed: 0,
-      tag: tag.trim() || '專案',
-      done: false,
-      createdAt: Date.now()
-    };
-    tasks.unshift(newTask);
-    this.saveTasks(tasks);
-    return newTask;
+  async incrementTaskPomodoro(id) {
+    return this.updateTask(id, { incrementPomodoro: true });
   },
 
-  updateTask(id, updates) {
-    const tasks = this.getTasks();
-    const index = tasks.findIndex(t => t.id === id);
-    if (index !== -1) {
-      tasks[index] = { ...tasks[index], ...updates };
-      this.saveTasks(tasks);
-      return tasks[index];
-    }
-    return null;
+  async deleteTask(id) {
+    await apiRequest(`/api/tasks?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ id })
+    });
+    this.cache.tasks = this.cache.tasks.filter(t => t.id !== id);
   },
 
-  toggleTaskDone(id) {
-    const tasks = this.getTasks();
-    const task = tasks.find(t => t.id === id);
-    if (task) {
-      task.done = !task.done;
-      this.saveTasks(tasks);
-      return task;
-    }
-    return null;
+  // ---- Notes CRUD (Cloud DB) ----
+  async fetchNotes() {
+    const data = await apiRequest('/api/notes');
+    this.cache.notes = Array.isArray(data.notes) ? data.notes : [];
+    return this.cache.notes;
   },
 
-  incrementTaskPomodoro(id) {
-    const tasks = this.getTasks();
-    const task = tasks.find(t => t.id === id);
-    if (task) {
-      task.completed = (task.completed || 0) + 1;
-      this.saveTasks(tasks);
-      return task;
-    }
-    return null;
-  },
-
-  deleteTask(id) {
-    let tasks = this.getTasks();
-    tasks = tasks.filter(t => t.id !== id);
-    this.saveTasks(tasks);
-  },
-
-  // ---- Notes CRUD ----
   getNotes() {
-    const raw = localStorage.getItem(STORAGE_KEYS.NOTES);
-    if (!raw) {
-      this.saveNotes(DEFAULT_NOTES);
-      return DEFAULT_NOTES;
+    return this.cache.notes;
+  },
+
+  async addNote(title, content = '', color = 'amber') {
+    const data = await apiRequest('/api/notes', {
+      method: 'POST',
+      body: JSON.stringify({
+        title: (title || '新便箋').trim(),
+        content: content.trim(),
+        color
+      })
+    });
+    this.cache.notes.unshift(data.note);
+    return data.note;
+  },
+
+  async updateNote(id, updates) {
+    const data = await apiRequest('/api/notes', {
+      method: 'PATCH',
+      body: JSON.stringify({ id, ...updates })
+    });
+    const idx = this.cache.notes.findIndex(n => n.id === id);
+    if (idx !== -1) {
+      this.cache.notes[idx] = data.note;
     }
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return DEFAULT_NOTES;
-    }
+    return data.note;
   },
 
-  saveNotes(notes) {
-    localStorage.setItem(STORAGE_KEYS.NOTES, JSON.stringify(notes));
+  async deleteNote(id) {
+    await apiRequest(`/api/notes?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ id })
+    });
+    this.cache.notes = this.cache.notes.filter(n => n.id !== id);
   },
 
-  addNote(title, content, color = 'amber') {
-    const notes = this.getNotes();
-    const newNote = {
-      id: 'note-' + Date.now(),
-      title: (title || '無標題便箋').trim(),
-      content: content.trim(),
-      color,
-      updatedAt: Date.now()
-    };
-    notes.unshift(newNote);
-    this.saveNotes(notes);
-    return newNote;
-  },
-
-  updateNote(id, updates) {
-    const notes = this.getNotes();
-    const index = notes.findIndex(n => n.id === id);
-    if (index !== -1) {
-      notes[index] = { ...notes[index], ...updates, updatedAt: Date.now() };
-      this.saveNotes(notes);
-      return notes[index];
-    }
-    return null;
-  },
-
-  deleteNote(id) {
-    let notes = this.getNotes();
-    notes = notes.filter(n => n.id !== id);
-    this.saveNotes(notes);
-  },
-
-  // ---- Scenes Management (Built-in + Custom CRUD) ----
+  // ---- Scenes Management (Built-in + Cloud Custom CRUD) ----
   getBuiltinScenes() {
     return DEFAULT_BUILTIN_SCENES;
   },
 
+  async fetchCustomScenes() {
+    const data = await apiRequest('/api/scenes');
+    this.cache.customScenes = Array.isArray(data.scenes) ? data.scenes : [];
+    return this.cache.customScenes;
+  },
+
   getCustomScenes() {
-    const raw = localStorage.getItem(STORAGE_KEYS.CUSTOM_SCENES);
-    if (!raw) return [];
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return [];
-    }
+    return this.cache.customScenes;
   },
 
   getAllScenes() {
     return [...this.getBuiltinScenes(), ...this.getCustomScenes()];
   },
 
-  addCustomScene(name, backgroundUrl, category = '個人自訂', theme = 'warm') {
-    const customScenes = this.getCustomScenes();
-    const newScene = {
-      id: 'custom-' + Date.now(),
-      name: name.trim(),
-      category: category.trim() || '個人自訂',
-      thumbnail: backgroundUrl.trim(),
-      backgroundUrl: backgroundUrl.trim(),
-      isCustom: true,
-      theme
-    };
-    customScenes.push(newScene);
-    localStorage.setItem(STORAGE_KEYS.CUSTOM_SCENES, JSON.stringify(customScenes));
-    return newScene;
+  async addCustomScene(name, backgroundUrl, category = '個人自訂', theme = 'warm') {
+    const data = await apiRequest('/api/scenes', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: name.trim(),
+        backgroundUrl: backgroundUrl.trim(),
+        category: category.trim() || '個人自訂',
+        theme
+      })
+    });
+    this.cache.customScenes.push(data.scene);
+    return data.scene;
   },
 
-  deleteCustomScene(id) {
-    let customScenes = this.getCustomScenes();
-    customScenes = customScenes.filter(s => s.id !== id);
-    localStorage.setItem(STORAGE_KEYS.CUSTOM_SCENES, JSON.stringify(customScenes));
+  async deleteCustomScene(id) {
+    await apiRequest(`/api/scenes?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ id })
+    });
+    this.cache.customScenes = this.cache.customScenes.filter(s => s.id !== id);
   },
 
-  // ---- Focus History CRUD ----
+  // ---- Focus History CRUD (Cloud DB) ----
+  async fetchHistory() {
+    const data = await apiRequest('/api/history');
+    this.cache.history = Array.isArray(data.history) ? data.history : [];
+    return this.cache.history;
+  },
+
   getHistory() {
-    const raw = localStorage.getItem(STORAGE_KEYS.HISTORY);
-    if (!raw) return [];
-    try {
-      return JSON.parse(raw);
-    } catch {
-      return [];
-    }
+    return this.cache.history;
   },
 
-  addHistoryRecord(record) {
-    const history = this.getHistory();
-    const newRecord = {
-      id: 'rec-' + Date.now(),
-      timestamp: Date.now(),
-      dateStr: new Date().toLocaleDateString('zh-TW'),
-      timeStr: new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' }),
-      mode: record.mode || 'pomodoro',
-      durationMinutes: record.durationMinutes || 25,
-      taskId: record.taskId || null,
-      taskTitle: record.taskTitle || '自由自主學習'
-    };
-    history.unshift(newRecord);
-    localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
-    return newRecord;
+  async addHistoryRecord(record) {
+    const now = new Date();
+    const data = await apiRequest('/api/history', {
+      method: 'POST',
+      body: JSON.stringify({
+        mode: record.mode || 'pomodoro',
+        durationMinutes: record.durationMinutes || 25,
+        taskId: record.taskId || null,
+        taskTitle: record.taskTitle || '自由自主學習',
+        dateStr: now.toLocaleDateString('zh-TW'),
+        timeStr: now.toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })
+      })
+    });
+    this.cache.history.unshift(data.record);
+    return data.record;
   },
 
-  deleteHistoryRecord(id) {
-    let history = this.getHistory();
-    history = history.filter(h => h.id !== id);
-    localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
+  async deleteHistoryRecord(id) {
+    await apiRequest(`/api/history?id=${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      body: JSON.stringify({ id })
+    });
+    this.cache.history = this.cache.history.filter(h => h.id !== id);
   },
 
-  clearHistory() {
-    localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify([]));
+  async clearHistory() {
+    await apiRequest('/api/history?all=1', {
+      method: 'DELETE',
+      body: JSON.stringify({ all: true })
+    });
+    this.cache.history = [];
   },
 
   getStats() {
-    const history = this.getHistory();
+    const history = this.cache.history;
     const todayStr = new Date().toLocaleDateString('zh-TW');
     const todayRecords = history.filter(h => h.dateStr === todayStr);
 
@@ -344,11 +337,11 @@ const Storage = {
     };
   },
 
-  // ---- Settings ----
+  // ---- Local Browser Preferences (UI / Timer settings only) ----
   getSettings() {
-    const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+    const raw = localStorage.getItem(PREF_STORAGE_KEY);
     if (!raw) {
-      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(DEFAULT_SETTINGS));
+      localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(DEFAULT_SETTINGS));
       return { ...DEFAULT_SETTINGS };
     }
     try {
@@ -359,7 +352,7 @@ const Storage = {
   },
 
   saveSettings(settings) {
-    const raw = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+    const raw = localStorage.getItem(PREF_STORAGE_KEY);
     let current = DEFAULT_SETTINGS;
     if (raw) {
       try {
@@ -367,42 +360,46 @@ const Storage = {
       } catch {}
     }
     const merged = { ...current, ...settings };
-    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(merged));
+    localStorage.setItem(PREF_STORAGE_KEY, JSON.stringify(merged));
     return merged;
   },
 
-  // ---- Backup Export / Import ----
-  exportAllData() {
+  // ---- Cloud Backup Export / Import ----
+  async exportAllData() {
+    await Promise.all([
+      this.fetchTasks(),
+      this.fetchNotes(),
+      this.fetchCustomScenes(),
+      this.fetchHistory()
+    ]);
     const backup = {
-      version: '1.0.0',
+      version: '2.0.0',
       exportedAt: new Date().toISOString(),
-      tasks: this.getTasks(),
-      notes: this.getNotes(),
-      customScenes: this.getCustomScenes(),
-      history: this.getHistory(),
+      tasks: this.cache.tasks,
+      notes: this.cache.notes,
+      customScenes: this.cache.customScenes,
+      history: this.cache.history,
       settings: this.getSettings()
     };
     return JSON.stringify(backup, null, 2);
   },
 
-  importAllData(jsonString) {
-    try {
-      const data = JSON.parse(jsonString);
-      if (Array.isArray(data.tasks)) this.saveTasks(data.tasks);
-      if (Array.isArray(data.notes)) this.saveNotes(data.notes);
-      if (Array.isArray(data.customScenes)) {
-        localStorage.setItem(STORAGE_KEYS.CUSTOM_SCENES, JSON.stringify(data.customScenes));
-      }
-      if (Array.isArray(data.history)) {
-        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(data.history));
-      }
-      if (data.settings && typeof data.settings === 'object') {
-        this.saveSettings(data.settings);
-      }
-      return { success: true };
-    } catch (err) {
-      return { success: false, error: err.message };
+  async importAllData(jsonString) {
+    const data = JSON.parse(jsonString);
+    await apiRequest('/api/backup', {
+      method: 'POST',
+      body: JSON.stringify(data)
+    });
+    if (data.settings && typeof data.settings === 'object') {
+      this.saveSettings(data.settings);
     }
+    await Promise.all([
+      this.fetchTasks(),
+      this.fetchNotes(),
+      this.fetchCustomScenes(),
+      this.fetchHistory()
+    ]);
+    return { success: true };
   }
 };
 

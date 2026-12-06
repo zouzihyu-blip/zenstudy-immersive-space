@@ -1,11 +1,7 @@
 /**
  * ZenStudy 澄境 · 單人沉浸式讀書空間
- * Main Controller & Orchestration Module
+ * Main Controller & Orchestration Module (Cloud DB Sync Enabled)
  */
-
-const StorageInstance = window.Storage || (typeof Storage !== 'undefined' ? Storage : null);
-const AudioEngineClass = window.AudioEngine || (typeof AudioEngine !== 'undefined' ? AudioEngine : null);
-const TimerEngineClass = window.TimerEngine || (typeof TimerEngine !== 'undefined' ? TimerEngine : null);
 
 // Inspiring Focus & Mindset Quotes
 const FOCUS_QUOTES = [
@@ -17,6 +13,15 @@ const FOCUS_QUOTES = [
   { text: "每完成一顆番茄鐘，都是對未來自己的一份溫柔承諾。", author: "ZenStudy 澄境" },
   { text: "沉靜下來，世界自會為你騰出深度思考的空間。", author: "梭羅《湖濱散記》" }
 ];
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 class App {
   constructor() {
@@ -37,13 +42,15 @@ class App {
     });
 
     this.activeTaskId = this.settings.activeTaskId || null;
+    this.editingTaskId = null;
     this.taskFilter = 'all';
     this.currentQuoteIndex = 0;
+    this.cloudConnected = false;
 
     this.init();
   }
 
-  init() {
+  async init() {
     this.bindDOM();
     this.initAudioMixerUI();
     this.initScenesUI();
@@ -57,14 +64,16 @@ class App {
     this.bindKeyboardShortcuts();
     this.requestNotificationPermission();
 
-    // Initial timer tick display
     this.handleTimerTick(this.timer.getState());
+    await this.syncAllFromCloud();
   }
 
   bindDOM() {
     // Top Bar elements
     this.clockEl = document.getElementById('live-clock');
     this.quickScenesEl = document.getElementById('quick-scenes');
+    this.cloudStatusPill = document.getElementById('cloud-status-pill');
+    this.cloudStatusText = document.getElementById('cloud-status-text');
     this.btnZenMode = document.getElementById('btn-zen-mode');
     this.btnFullscreen = document.getElementById('btn-fullscreen');
     this.btnZenExit = document.getElementById('btn-zen-exit');
@@ -112,6 +121,9 @@ class App {
     // Background Layer
     this.bgLayer = document.getElementById('bg-layer');
 
+    // Cloud Status Pill click -> retry cloud sync
+    this.cloudStatusPill.addEventListener('click', () => this.syncAllFromCloud(true));
+
     // Setup Drawer Open/Close Listeners
     const drawers = [
       { btn: this.btnOpenTasks, id: 'drawer-tasks' },
@@ -133,6 +145,12 @@ class App {
     });
 
     this.drawerBackdrop.addEventListener('click', () => this.closeAllDrawers());
+
+    // Manual Sync Buttons inside drawers
+    document.getElementById('btn-sync-tasks').addEventListener('click', () => this.refreshTasks(true));
+    document.getElementById('btn-sync-notes').addEventListener('click', () => this.refreshNotes(true));
+    document.getElementById('btn-sync-scenes').addEventListener('click', () => this.refreshCustomScenes(true));
+    document.getElementById('btn-sync-stats').addEventListener('click', () => this.refreshStats(true));
 
     // Timer Controls Listeners
     this.btnTimerToggle.addEventListener('click', () => {
@@ -194,6 +212,136 @@ class App {
   }
 
   // ==========================================
+  // Cloud Sync & Error State Management
+  // ==========================================
+  setCloudStatus(state, label) {
+    this.cloudStatusPill.classList.remove('connecting', 'connected', 'error');
+    this.cloudStatusPill.classList.add(state);
+    this.cloudStatusText.textContent = label;
+    this.cloudConnected = state === 'connected';
+  }
+
+  setDrawerError(bannerId, message) {
+    const el = document.getElementById(bannerId);
+    if (!el) return;
+    if (message) {
+      el.textContent = `❌ 雲端資料庫錯誤：${message}`;
+      el.style.display = 'block';
+    } else {
+      el.textContent = '';
+      el.style.display = 'none';
+    }
+  }
+
+  async syncAllFromCloud(showToastOnSuccess = false) {
+    this.setCloudStatus('connecting', '同步雲端中...');
+    try {
+      const health = await this.storage.checkHealth();
+      await Promise.all([
+        this.storage.fetchTasks(),
+        this.storage.fetchNotes(),
+        this.storage.fetchCustomScenes(),
+        this.storage.fetchHistory()
+      ]);
+
+      // Ensure activeTaskId points to an existing cloud task if any
+      const tasks = this.storage.getTasks();
+      if (this.activeTaskId && !tasks.some(t => t.id === this.activeTaskId)) {
+        this.activeTaskId = tasks.length ? tasks[0].id : null;
+        this.storage.saveSettings({ activeTaskId: this.activeTaskId });
+      } else if (!this.activeTaskId && tasks.length > 0) {
+        const firstIncomplete = tasks.find(t => !t.done) || tasks[0];
+        this.activeTaskId = firstIncomplete.id;
+        this.storage.saveSettings({ activeTaskId: this.activeTaskId });
+      }
+
+      this.setCloudStatus('connected', `${health.provider || '雲端資料庫'} 已連線`);
+      this.setDrawerError('tasks-cloud-error', null);
+      this.setDrawerError('notes-cloud-error', null);
+      this.setDrawerError('scenes-cloud-error', null);
+      this.setDrawerError('stats-cloud-error', null);
+
+      this.renderTasks();
+      this.renderNotes();
+      this.renderScenes();
+      this.applyScene(this.settings.activeSceneId || 'rainy-cafe');
+      this.renderStats();
+
+      if (showToastOnSuccess) {
+        this.showToast('☁️ 已從雲端資料庫完成同步');
+      }
+    } catch (err) {
+      this.setCloudStatus('error', '雲端未連線');
+      const msg = err.message || '無法讀取雲端資料庫';
+      this.setDrawerError('tasks-cloud-error', msg);
+      this.setDrawerError('notes-cloud-error', msg);
+      this.setDrawerError('scenes-cloud-error', msg);
+      this.setDrawerError('stats-cloud-error', msg);
+      this.renderTasks();
+      this.renderNotes();
+      this.renderScenes();
+      this.renderStats();
+      this.showToast(`❌ ${msg}`, true);
+    }
+  }
+
+  async refreshTasks(showToastOnSuccess = false) {
+    try {
+      await this.storage.fetchTasks();
+      this.setDrawerError('tasks-cloud-error', null);
+      this.setCloudStatus('connected', '雲端已連線');
+      this.renderTasks();
+      if (showToastOnSuccess) this.showToast('☁️ 待辦清單已同步');
+    } catch (err) {
+      this.setCloudStatus('error', '雲端未連線');
+      this.setDrawerError('tasks-cloud-error', err.message);
+      this.showToast(`❌ ${err.message}`, true);
+    }
+  }
+
+  async refreshNotes(showToastOnSuccess = false) {
+    try {
+      await this.storage.fetchNotes();
+      this.setDrawerError('notes-cloud-error', null);
+      this.setCloudStatus('connected', '雲端已連線');
+      this.renderNotes();
+      if (showToastOnSuccess) this.showToast('☁️ 便箋已同步');
+    } catch (err) {
+      this.setCloudStatus('error', '雲端未連線');
+      this.setDrawerError('notes-cloud-error', err.message);
+      this.showToast(`❌ ${err.message}`, true);
+    }
+  }
+
+  async refreshCustomScenes(showToastOnSuccess = false) {
+    try {
+      await this.storage.fetchCustomScenes();
+      this.setDrawerError('scenes-cloud-error', null);
+      this.setCloudStatus('connected', '雲端已連線');
+      this.renderScenes();
+      if (showToastOnSuccess) this.showToast('☁️ 場景庫已同步');
+    } catch (err) {
+      this.setCloudStatus('error', '雲端未連線');
+      this.setDrawerError('scenes-cloud-error', err.message);
+      this.showToast(`❌ ${err.message}`, true);
+    }
+  }
+
+  async refreshStats(showToastOnSuccess = false) {
+    try {
+      await this.storage.fetchHistory();
+      this.setDrawerError('stats-cloud-error', null);
+      this.setCloudStatus('connected', '雲端已連線');
+      this.renderStats();
+      if (showToastOnSuccess) this.showToast('☁️ 專注數據已同步');
+    } catch (err) {
+      this.setCloudStatus('error', '雲端未連線');
+      this.setDrawerError('stats-cloud-error', err.message);
+      this.showToast(`❌ ${err.message}`, true);
+    }
+  }
+
+  // ==========================================
   // Drawer Management
   // ==========================================
   openDrawer(drawerId) {
@@ -202,7 +350,10 @@ class App {
     if (drawer) {
       drawer.classList.add('open');
       this.drawerBackdrop.classList.add('open');
-      if (drawerId === 'drawer-stats') this.renderStats();
+      if (drawerId === 'drawer-tasks') this.refreshTasks();
+      else if (drawerId === 'drawer-notes') this.refreshNotes();
+      else if (drawerId === 'drawer-scenes') this.refreshCustomScenes();
+      else if (drawerId === 'drawer-stats') this.refreshStats();
     }
   }
 
@@ -245,14 +396,12 @@ class App {
       this.soundChipsContainer.appendChild(chip);
     });
 
-    // Procedural Lofi Piano Button
     this.btnToggleLofi.addEventListener('click', () => {
       const active = this.audio.toggleProceduralLofi();
       this.btnToggleLofi.classList.toggle('active', active);
       this.showToast(active ? '🎵 暖光 Lofi 和弦已啟動' : '已關閉 Lofi 音樂');
     });
 
-    // Master Mute Button
     this.btnMuteToggle.addEventListener('click', () => {
       const muted = this.audio.toggleMute();
       this.muteIcon.textContent = muted ? '🔇' : '🔊';
@@ -260,12 +409,10 @@ class App {
       this.showToast(muted ? '已靜音' : '解除靜音');
     });
 
-    // Master Volume Slider
     this.masterVolumeSlider.addEventListener('input', (e) => {
       this.audio.setMasterVolume(parseFloat(e.target.value));
     });
 
-    // Visual Ambience Sliders (Brightness & Blur)
     this.bgBrightnessSlider.value = this.settings.backgroundBrightness;
     this.bgBlurSlider.value = this.settings.backgroundBlur;
 
@@ -291,36 +438,41 @@ class App {
   }
 
   // ==========================================
-  // Scenes & Visual Atmosphere
+  // Scenes & Visual Atmosphere (Cloud Custom CRUD)
   // ==========================================
   initScenesUI() {
     this.renderScenes();
 
-    // Custom Scene Add Form
     const formAddScene = document.getElementById('form-add-scene');
-    formAddScene.addEventListener('submit', (e) => {
+    formAddScene.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const name = document.getElementById('scene-input-name').value.trim();
-      const url = document.getElementById('scene-input-url').value.trim();
-      const cat = document.getElementById('scene-input-cat').value.trim() || '個人自訂';
+      const nameEl = document.getElementById('scene-input-name');
+      const urlEl = document.getElementById('scene-input-url');
+      const catEl = document.getElementById('scene-input-cat');
+      const name = nameEl.value.trim();
+      const url = urlEl.value.trim();
+      const cat = catEl.value.trim() || '個人自訂';
 
       if (!name || !url) return;
-      this.storage.addCustomScene(name, url, cat);
-      formAddScene.reset();
-      this.renderScenes();
-      this.showToast(`✨ 自訂場景「${name}」已儲存！`);
+      try {
+        await this.storage.addCustomScene(name, url, cat);
+        this.setDrawerError('scenes-cloud-error', null);
+        formAddScene.reset();
+        this.renderScenes();
+        this.showToast(`✨ 自訂場景「${name}」已儲存至雲端！`);
+      } catch (err) {
+        this.setDrawerError('scenes-cloud-error', err.message);
+        this.showToast(`❌ 新增場景失敗：${err.message}`, true);
+      }
     });
 
-    // Apply Active Scene
     this.applyScene(this.settings.activeSceneId || 'rainy-cafe');
   }
 
   renderScenes() {
-    const allScenes = this.storage.getAllScenes();
     const builtinScenes = this.storage.getBuiltinScenes();
     const customScenes = this.storage.getCustomScenes();
 
-    // 1. Render Quick Pills in Top Bar
     this.quickScenesEl.innerHTML = '';
     builtinScenes.forEach(scene => {
       const pill = document.createElement('button');
@@ -330,7 +482,6 @@ class App {
       this.quickScenesEl.appendChild(pill);
     });
 
-    // 2. Render Built-in Grid in Drawer
     const scenesGrid = document.getElementById('scenes-grid');
     scenesGrid.innerHTML = '';
     builtinScenes.forEach(scene => {
@@ -338,11 +489,10 @@ class App {
       scenesGrid.appendChild(card);
     });
 
-    // 3. Render Custom Grid in Drawer
     const customGrid = document.getElementById('custom-scenes-grid');
     customGrid.innerHTML = '';
     if (customScenes.length === 0) {
-      customGrid.innerHTML = `<div style="grid-column: span 2; font-size: 0.8rem; color: var(--text-subtle); padding: 0.8rem; text-align: center;">尚未建立自訂場景，點擊上方展開表單新增</div>`;
+      customGrid.innerHTML = `<div style="grid-column: span 2; font-size: 0.8rem; color: var(--text-subtle); padding: 0.8rem; text-align: center;">尚未建立雲端自訂場景，點擊上方展開表單新增</div>`;
     } else {
       customScenes.forEach(scene => {
         const card = this.createSceneCard(scene, true);
@@ -357,20 +507,26 @@ class App {
     card.id = `card-scene-${scene.id}`;
 
     card.innerHTML = `
-      <img src="${scene.thumbnail}" alt="${scene.name}" class="scene-card-img" loading="lazy">
+      <img src="${escapeHtml(scene.thumbnail)}" alt="${escapeHtml(scene.name)}" class="scene-card-img" loading="lazy">
       <div class="scene-card-info">
-        <span>${scene.name}</span>
-        ${isCustom ? `<button class="btn-del-scene" title="刪除自訂場景" style="color: var(--accent-rose); font-size: 0.85rem;">🗑️</button>` : `<span style="font-size: 0.72rem; color: var(--text-muted);">${scene.category}</span>`}
+        <span>${escapeHtml(scene.name)}</span>
+        ${isCustom ? `<button class="btn-del-scene" title="刪除自訂場景" style="color: var(--accent-rose); font-size: 0.85rem;">🗑️</button>` : `<span style="font-size: 0.72rem; color: var(--text-muted);">${escapeHtml(scene.category)}</span>`}
       </div>
     `;
 
-    card.addEventListener('click', (e) => {
+    card.addEventListener('click', async (e) => {
       if (e.target.closest('.btn-del-scene')) {
         e.stopPropagation();
-        if (confirm(`確定要刪除自訂場景「${scene.name}」嗎？`)) {
-          this.storage.deleteCustomScene(scene.id);
-          this.renderScenes();
-          this.showToast('自訂場景已刪除');
+        if (confirm(`確定要從雲端刪除自訂場景「${scene.name}」嗎？`)) {
+          try {
+            await this.storage.deleteCustomScene(scene.id);
+            this.setDrawerError('scenes-cloud-error', null);
+            this.renderScenes();
+            this.showToast('自訂場景已從雲端刪除');
+          } catch (err) {
+            this.setDrawerError('scenes-cloud-error', err.message);
+            this.showToast(`❌ 刪除失敗：${err.message}`, true);
+          }
         }
         return;
       }
@@ -388,14 +544,12 @@ class App {
     this.settings.activeSceneId = scene.id;
     this.storage.saveSettings({ activeSceneId: scene.id });
 
-    // Smooth background crossfade
     this.bgLayer.style.opacity = '0.4';
     setTimeout(() => {
       this.bgLayer.style.backgroundImage = `url("${scene.backgroundUrl}")`;
       this.bgLayer.style.opacity = '1';
     }, 200);
 
-    // Update Pill & Card Active States
     document.querySelectorAll('.scene-pill').forEach(pill => {
       pill.classList.toggle('active', pill.textContent === scene.name);
     });
@@ -411,12 +565,10 @@ class App {
     this.digitalTimeEl.textContent = state.timeString;
     this.btnTimerToggle.textContent = state.isRunning ? '暫停' : '開始專注';
 
-    // SVG Circular Progress: radius 105 -> circumference = 2 * PI * 105 = 659.734
     const circumference = 659.734;
     const offset = circumference * (1 - state.progress);
     this.ringCircle.style.strokeDashoffset = offset;
 
-    // Update Browser Tab Title
     const modeLabel = state.mode === 'pomodoro'
       ? (state.stage === 'work' ? '專注中' : '休息中')
       : (state.mode === 'countdown' ? '倒數中' : '自主學習中');
@@ -424,7 +576,6 @@ class App {
       ? `(${state.timeString}) ${modeLabel} · ZenStudy`
       : 'ZenStudy 澄境 · 單人沉浸式讀書空間';
 
-    // Subtitle Status
     if (state.mode === 'pomodoro') {
       if (state.stage === 'work') {
         this.statusSubtitleEl.textContent = state.isRunning ? '沉靜入定 · 專注心流' : '準備好即可點擊開始';
@@ -440,35 +591,36 @@ class App {
     }
   }
 
-  handleTimerComplete(event) {
-    // 1. Play Chime Alarm
+  async handleTimerComplete(event) {
     this.audio.playAlarm(this.settings.alarmSound || 'singing-bowl');
 
-    // 2. Browser Push Notification
     this.sendNotification(
       event.prevStage === 'work' ? '專注時段完成！' : '休息時間結束！',
       event.prevStage === 'work' ? '很棒的深度專注！喝口水準備休息吧。' : '休息結束，準備開啟下一個專注循環！'
     );
 
-    // 3. If work completed, record history and increment task
     if (event.prevStage === 'work' && !event.wasSkipped) {
       const activeTask = this.getActiveTask();
       const taskTitle = activeTask ? activeTask.title : '自主學習閱讀';
 
-      this.storage.addHistoryRecord({
-        mode: 'pomodoro',
-        durationMinutes: event.completedFocusMinutes || 25,
-        taskId: this.activeTaskId,
-        taskTitle
-      });
+      try {
+        await this.storage.addHistoryRecord({
+          mode: 'pomodoro',
+          durationMinutes: event.completedFocusMinutes || 25,
+          taskId: this.activeTaskId,
+          taskTitle
+        });
 
-      if (this.activeTaskId) {
-        this.storage.incrementTaskPomodoro(this.activeTaskId);
-        this.renderTasks();
+        if (this.activeTaskId) {
+          await this.storage.incrementTaskPomodoro(this.activeTaskId);
+          this.renderTasks();
+        }
+
+        this.renderStats();
+        this.showToast(`🎉 完成一顆番茄鐘！已寫入雲端專注紀錄。`);
+      } catch (err) {
+        this.showToast(`❌ 雲端寫入紀錄失敗：${err.message}`, true);
       }
-
-      this.renderStats();
-      this.showToast(`🎉 完成一顆番茄鐘！已累計記錄至專注數據。`);
     } else if (event.mode === 'countdown') {
       this.showToast(`⏰ 倒數計時完成！`);
     }
@@ -484,28 +636,38 @@ class App {
   }
 
   // ==========================================
-  // Tasks CRUD Module
+  // Tasks CRUD Module (Cloud DB)
   // ==========================================
   initTasksUI() {
     const formAddTask = document.getElementById('form-add-task');
-    formAddTask.addEventListener('submit', (e) => {
+    formAddTask.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const title = document.getElementById('task-input-title').value;
-      const tag = document.getElementById('task-input-tag').value;
-      const poms = document.getElementById('task-input-poms').value;
+      const titleInput = document.getElementById('task-input-title');
+      const tagInput = document.getElementById('task-input-tag');
+      const pomsInput = document.getElementById('task-input-poms');
 
-      const created = this.storage.addTask(title, poms, tag);
-      formAddTask.reset();
-      document.getElementById('task-input-poms').value = 1;
+      const title = titleInput.value.trim();
+      const tag = tagInput.value;
+      const poms = pomsInput.value;
+      if (!title) return;
 
-      if (!this.activeTaskId) {
-        this.setActiveTask(created.id);
+      try {
+        const created = await this.storage.addTask(title, poms, tag);
+        this.setDrawerError('tasks-cloud-error', null);
+        formAddTask.reset();
+        pomsInput.value = 1;
+
+        if (!this.activeTaskId) {
+          this.setActiveTask(created.id);
+        }
+        this.renderTasks();
+        this.showToast('✅ 任務已新增並儲存至雲端');
+      } catch (err) {
+        this.setDrawerError('tasks-cloud-error', err.message);
+        this.showToast(`❌ 新增任務失敗：${err.message}`, true);
       }
-      this.renderTasks();
-      this.showToast('✅ 任務已新增');
     });
 
-    // Task Filter Tabs
     document.querySelectorAll('#task-filters .stage-tab').forEach(tab => {
       tab.addEventListener('click', () => {
         document.querySelectorAll('#task-filters .stage-tab').forEach(t => t.classList.remove('active'));
@@ -535,7 +697,6 @@ class App {
     const listEl = document.getElementById('tasks-list');
     listEl.innerHTML = '';
 
-    // Filter tasks
     let filtered = tasks;
     if (this.taskFilter === 'active') filtered = tasks.filter(t => !t.done);
     else if (this.taskFilter === 'completed') filtered = tasks.filter(t => t.done);
@@ -546,56 +707,121 @@ class App {
       filtered.forEach(task => {
         const item = document.createElement('div');
         const isActive = task.id === this.activeTaskId;
+        const isEditing = task.id === this.editingTaskId;
         item.className = `task-item ${task.done ? 'done' : ''} ${isActive ? 'active-focus' : ''}`;
 
-        item.innerHTML = `
-          <input type="checkbox" class="task-checkbox" ${task.done ? 'checked' : ''} title="標記完成">
-          <div class="task-info">
-            <span class="task-title">${task.title}</span>
-            <div class="task-meta">
-              <span class="task-badge-tag">${task.tag}</span>
-              <span>🍅 ${task.completed || 0} / ${task.estimated || 1} 番茄</span>
+        if (isEditing) {
+          item.innerHTML = `
+            <div class="task-edit-box">
+              <input type="text" class="text-input edit-task-title" value="${escapeHtml(task.title)}" placeholder="任務名稱">
+              <div class="task-edit-row">
+                <select class="text-input edit-task-tag" style="width: 100px; padding: 0.45rem 0.6rem;">
+                  <option value="課程" ${task.tag === '課程' ? 'selected' : ''}>課程</option>
+                  <option value="專案" ${task.tag === '專案' ? 'selected' : ''}>專案</option>
+                  <option value="閱讀" ${task.tag === '閱讀' ? 'selected' : ''}>閱讀</option>
+                  <option value="日常" ${task.tag === '日常' ? 'selected' : ''}>日常</option>
+                </select>
+                <input type="number" class="text-input edit-task-poms" style="width: 72px; padding: 0.45rem 0.6rem;" value="${task.estimated || 1}" min="1" max="20" title="預估番茄數">
+                <button type="button" class="glass-btn btn-save-edit" style="background: var(--accent-primary); color: #000; font-weight: 700; padding: 0.4rem 0.8rem;">儲存</button>
+                <button type="button" class="glass-btn btn-cancel-edit" style="padding: 0.4rem 0.7rem;">取消</button>
+              </div>
             </div>
-          </div>
-          <div class="task-actions">
-            ${!isActive ? `<button class="glass-btn btn-set-active" style="padding: 0.3rem 0.6rem; font-size: 0.72rem;">選取</button>` : `<span style="font-size: 0.72rem; color: var(--accent-primary); font-weight: 600;">專注中</span>`}
-            <button class="btn-del-task" title="刪除任務" style="color: var(--text-subtle); padding: 0.2rem 0.4rem; font-size: 0.85rem;">🗑️</button>
-          </div>
-        `;
+          `;
 
-        // Checkbox toggle
-        item.querySelector('.task-checkbox').addEventListener('change', () => {
-          this.storage.toggleTaskDone(task.id);
-          this.renderTasks();
-        });
+          item.querySelector('.btn-cancel-edit').addEventListener('click', () => {
+            this.editingTaskId = null;
+            this.renderTasks();
+          });
 
-        // Select as active task
-        const btnSet = item.querySelector('.btn-set-active');
-        if (btnSet) {
-          btnSet.addEventListener('click', () => {
-            this.setActiveTask(task.id);
-            this.showToast(`🎯 當前專注任務已切換為「${task.title}」`);
+          item.querySelector('.btn-save-edit').addEventListener('click', async () => {
+            const newTitle = item.querySelector('.edit-task-title').value.trim();
+            const newTag = item.querySelector('.edit-task-tag').value;
+            const newEstimated = parseInt(item.querySelector('.edit-task-poms').value, 10) || 1;
+            if (!newTitle) {
+              this.showToast('❌ 任務名稱不可為空', true);
+              return;
+            }
+            try {
+              await this.storage.updateTask(task.id, {
+                title: newTitle,
+                tag: newTag,
+                estimated: newEstimated
+              });
+              this.setDrawerError('tasks-cloud-error', null);
+              this.editingTaskId = null;
+              this.renderTasks();
+              this.showToast('✅ 任務已更新至雲端');
+            } catch (err) {
+              this.setDrawerError('tasks-cloud-error', err.message);
+              this.showToast(`❌ 更新失敗：${err.message}`, true);
+            }
+          });
+        } else {
+          item.innerHTML = `
+            <input type="checkbox" class="task-checkbox" ${task.done ? 'checked' : ''} title="標記完成">
+            <div class="task-info">
+              <span class="task-title">${escapeHtml(task.title)}</span>
+              <div class="task-meta">
+                <span class="task-badge-tag">${escapeHtml(task.tag)}</span>
+                <span>🍅 ${task.completed || 0} / ${task.estimated || 1} 番茄</span>
+              </div>
+            </div>
+            <div class="task-actions">
+              ${!isActive ? `<button class="glass-btn btn-set-active" style="padding: 0.3rem 0.6rem; font-size: 0.72rem;">選取</button>` : `<span style="font-size: 0.72rem; color: var(--accent-primary); font-weight: 600;">專注中</span>`}
+              <button class="btn-edit-task" title="編輯任務" style="color: var(--text-muted); padding: 0.2rem 0.35rem; font-size: 0.85rem;">✏️</button>
+              <button class="btn-del-task" title="刪除任務" style="color: var(--text-subtle); padding: 0.2rem 0.35rem; font-size: 0.85rem;">🗑️</button>
+            </div>
+          `;
+
+          const checkbox = item.querySelector('.task-checkbox');
+          checkbox.addEventListener('change', async () => {
+            try {
+              await this.storage.toggleTaskDone(task.id);
+              this.setDrawerError('tasks-cloud-error', null);
+              this.renderTasks();
+            } catch (err) {
+              checkbox.checked = task.done;
+              this.setDrawerError('tasks-cloud-error', err.message);
+              this.showToast(`❌ 狀態更新失敗：${err.message}`, true);
+            }
+          });
+
+          const btnSet = item.querySelector('.btn-set-active');
+          if (btnSet) {
+            btnSet.addEventListener('click', () => {
+              this.setActiveTask(task.id);
+              this.showToast(`🎯 當前專注任務已切換為「${task.title}」`);
+            });
+          }
+
+          item.querySelector('.btn-edit-task').addEventListener('click', () => {
+            this.editingTaskId = task.id;
+            this.renderTasks();
+          });
+
+          item.querySelector('.btn-del-task').addEventListener('click', async () => {
+            if (confirm(`確定要從雲端刪除「${task.title}」嗎？`)) {
+              try {
+                await this.storage.deleteTask(task.id);
+                this.setDrawerError('tasks-cloud-error', null);
+                if (this.activeTaskId === task.id) {
+                  const remaining = this.storage.getTasks();
+                  this.setActiveTask(remaining.length ? remaining[0].id : null);
+                }
+                this.renderTasks();
+                this.showToast('任務已從雲端刪除');
+              } catch (err) {
+                this.setDrawerError('tasks-cloud-error', err.message);
+                this.showToast(`❌ 刪除任務失敗：${err.message}`, true);
+              }
+            }
           });
         }
-
-        // Delete task
-        item.querySelector('.btn-del-task').addEventListener('click', () => {
-          if (confirm(`確定要刪除「${task.title}」嗎？`)) {
-            this.storage.deleteTask(task.id);
-            if (this.activeTaskId === task.id) {
-              const remaining = this.storage.getTasks();
-              this.setActiveTask(remaining.length ? remaining[0].id : null);
-            }
-            this.renderTasks();
-            this.showToast('任務已刪除');
-          }
-        });
 
         listEl.appendChild(item);
       });
     }
 
-    // Update Top Stage Active Task Pill
     const activeTask = this.getActiveTask();
     if (activeTask) {
       this.activeTaskTag.textContent = activeTask.tag;
@@ -610,16 +836,22 @@ class App {
   }
 
   // ==========================================
-  // Notes CRUD Module (Sticky Notes)
+  // Notes CRUD Module (Cloud Sticky Notes)
   // ==========================================
   initNotesUI() {
     const btnAddNote = document.getElementById('btn-add-note');
-    btnAddNote.addEventListener('click', () => {
+    btnAddNote.addEventListener('click', async () => {
       const colors = ['amber', 'sage', 'sky', 'rose'];
       const randomColor = colors[Math.floor(Math.random() * colors.length)];
-      this.storage.addNote('新便箋', '', randomColor);
-      this.renderNotes();
-      this.showToast('📝 已新增便箋');
+      try {
+        await this.storage.addNote('新便箋', '', randomColor);
+        this.setDrawerError('notes-cloud-error', null);
+        this.renderNotes();
+        this.showToast('📝 已新增便箋至雲端');
+      } catch (err) {
+        this.setDrawerError('notes-cloud-error', err.message);
+        this.showToast(`❌ 新增便箋失敗：${err.message}`, true);
+      }
     });
 
     this.renderNotes();
@@ -630,18 +862,23 @@ class App {
     const container = document.getElementById('notes-container');
     container.innerHTML = '';
 
+    if (notes.length === 0) {
+      container.innerHTML = `<div style="text-align: center; color: var(--text-subtle); padding: 1.5rem; font-size: 0.85rem;">目前沒有雲端便箋，點擊上方「＋ 新增便箋」開始記錄</div>`;
+      return;
+    }
+
     notes.forEach(note => {
       const card = document.createElement('div');
       card.className = `note-card ${note.color || 'amber'}`;
 
       card.innerHTML = `
         <div style="display: flex; justify-content: space-between; align-items: center;">
-          <input type="text" class="note-card-title" value="${note.title}" placeholder="便箋標題...">
+          <input type="text" class="note-card-title" value="${escapeHtml(note.title)}" placeholder="便箋標題...">
           <button class="btn-del-note" title="刪除便箋" style="color: var(--text-subtle); font-size: 0.8rem;">✕</button>
         </div>
-        <textarea class="note-card-content" placeholder="隨手寫下靈感、閱讀重點或待查資料...">${note.content}</textarea>
+        <textarea class="note-card-content" placeholder="隨手寫下靈感、閱讀重點或待查資料...">${escapeHtml(note.content)}</textarea>
         <div class="note-card-footer">
-          <span>${new Date(note.updatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })} 更新</span>
+          <span class="note-sync-badge">${new Date(note.updatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })} 雲端同步</span>
           <div style="display: flex; gap: 0.3rem;">
             ${['amber', 'sage', 'sky', 'rose'].map(c => `
               <span class="color-dot" data-color="${c}" style="width: 10px; height: 10px; border-radius: 50%; background: var(--accent-${c === 'amber' ? 'warm' : (c === 'sage' ? 'emerald' : (c === 'sky' ? 'primary' : 'rose'))}); cursor: pointer; opacity: ${note.color === c ? 1 : 0.4};"></span>
@@ -650,32 +887,68 @@ class App {
         </div>
       `;
 
-      // Live update on input with debounce
       const titleInput = card.querySelector('.note-card-title');
       const contentTextarea = card.querySelector('.note-card-content');
+      const syncBadge = card.querySelector('.note-sync-badge');
 
-      titleInput.addEventListener('input', () => {
-        this.storage.updateNote(note.id, { title: titleInput.value });
-      });
+      let saveTimer = null;
+      const persistNote = async () => {
+        if (saveTimer) {
+          clearTimeout(saveTimer);
+          saveTimer = null;
+        }
+        syncBadge.textContent = '同步中...';
+        syncBadge.classList.remove('error');
+        try {
+          const updated = await this.storage.updateNote(note.id, {
+            title: titleInput.value,
+            content: contentTextarea.value
+          });
+          this.setDrawerError('notes-cloud-error', null);
+          syncBadge.textContent = `${new Date(updated.updatedAt).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })} ☁️ 已存於雲端`;
+        } catch (err) {
+          syncBadge.textContent = '❌ 雲端同步失敗';
+          syncBadge.classList.add('error');
+          this.setDrawerError('notes-cloud-error', err.message);
+          this.showToast(`❌ 便箋同步失敗：${err.message}`, true);
+        }
+      };
 
-      contentTextarea.addEventListener('input', () => {
-        this.storage.updateNote(note.id, { content: contentTextarea.value });
-      });
+      const scheduleSave = () => {
+        syncBadge.textContent = '編輯中...';
+        if (saveTimer) clearTimeout(saveTimer);
+        saveTimer = setTimeout(persistNote, 500);
+      };
 
-      // Color picker
+      titleInput.addEventListener('input', scheduleSave);
+      contentTextarea.addEventListener('input', scheduleSave);
+      titleInput.addEventListener('blur', persistNote);
+      contentTextarea.addEventListener('blur', persistNote);
+
       card.querySelectorAll('.color-dot').forEach(dot => {
-        dot.addEventListener('click', () => {
+        dot.addEventListener('click', async () => {
           const newColor = dot.dataset.color;
-          this.storage.updateNote(note.id, { color: newColor });
-          this.renderNotes();
+          try {
+            await this.storage.updateNote(note.id, { color: newColor });
+            this.setDrawerError('notes-cloud-error', null);
+            this.renderNotes();
+          } catch (err) {
+            this.setDrawerError('notes-cloud-error', err.message);
+            this.showToast(`❌ 更換色系失敗：${err.message}`, true);
+          }
         });
       });
 
-      // Delete note
-      card.querySelector('.btn-del-note').addEventListener('click', () => {
-        this.storage.deleteNote(note.id);
-        this.renderNotes();
-        this.showToast('便箋已刪除');
+      card.querySelector('.btn-del-note').addEventListener('click', async () => {
+        try {
+          await this.storage.deleteNote(note.id);
+          this.setDrawerError('notes-cloud-error', null);
+          this.renderNotes();
+          this.showToast('便箋已從雲端刪除');
+        } catch (err) {
+          this.setDrawerError('notes-cloud-error', err.message);
+          this.showToast(`❌ 刪除便箋失敗：${err.message}`, true);
+        }
       });
 
       container.appendChild(card);
@@ -683,50 +956,60 @@ class App {
   }
 
   // ==========================================
-  // Stats & Data Backup Module (CRUD)
+  // Stats & Data Backup Module (Cloud CRUD)
   // ==========================================
   initStatsUI() {
     this.renderStats();
 
-    // Clear History Button
-    document.getElementById('btn-clear-history').addEventListener('click', () => {
-      if (confirm('確定要清空所有專注歷史紀錄嗎？')) {
-        this.storage.clearHistory();
-        this.renderStats();
-        this.showToast('歷史紀錄已清空');
+    document.getElementById('btn-clear-history').addEventListener('click', async () => {
+      if (confirm('確定要清空所有雲端專注歷史紀錄嗎？')) {
+        try {
+          await this.storage.clearHistory();
+          this.setDrawerError('stats-cloud-error', null);
+          this.renderStats();
+          this.showToast('雲端歷史紀錄已清空');
+        } catch (err) {
+          this.setDrawerError('stats-cloud-error', err.message);
+          this.showToast(`❌ 清空失敗：${err.message}`, true);
+        }
       }
     });
 
-    // JSON Backup Export
-    document.getElementById('btn-export-backup').addEventListener('click', () => {
-      const json = this.storage.exportAllData();
-      const blob = new Blob([json], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `ZenStudy_Backup_${new Date().toISOString().slice(0,10)}.json`;
-      a.click();
-      URL.revokeObjectURL(url);
-      this.showToast('📥 備份檔案已匯出！');
+    document.getElementById('btn-export-backup').addEventListener('click', async () => {
+      try {
+        const json = await this.storage.exportAllData();
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ZenStudy_Cloud_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        this.showToast('📥 雲端備份檔案已匯出！');
+      } catch (err) {
+        this.setDrawerError('stats-cloud-error', err.message);
+        this.showToast(`❌ 匯出失敗：${err.message}`, true);
+      }
     });
 
-    // JSON Backup Import
     const fileImport = document.getElementById('file-import-backup');
     fileImport.addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
 
       const reader = new FileReader();
-      reader.onload = (event) => {
-        const result = this.storage.importAllData(event.target.result);
-        if (result.success) {
+      reader.onload = async (event) => {
+        try {
+          await this.storage.importAllData(event.target.result);
+          this.setDrawerError('stats-cloud-error', null);
           this.renderTasks();
           this.renderNotes();
           this.renderScenes();
           this.renderStats();
-          this.showToast('📤 備份資料匯入成功！');
-        } else {
-          alert('匯入失敗：' + result.error);
+          this.showToast('📤 備份資料已匯入雲端資料庫！');
+        } catch (err) {
+          this.setDrawerError('stats-cloud-error', err.message);
+          this.showToast(`❌ 匯入失敗：${err.message}`, true);
         }
       };
       reader.readAsText(file);
@@ -741,21 +1024,20 @@ class App {
     document.getElementById('stat-total-mins').textContent = stats.totalMinutes;
     document.getElementById('stat-total-sessions').textContent = stats.totalSessions;
 
-    // Render History Log List
     const history = this.storage.getHistory();
     const historyList = document.getElementById('history-list');
     historyList.innerHTML = '';
 
     if (history.length === 0) {
-      historyList.innerHTML = `<div style="text-align: center; color: var(--text-subtle); padding: 1rem; font-size: 0.8rem;">尚無專注紀錄，完成一次計時後將自動記錄</div>`;
+      historyList.innerHTML = `<div style="text-align: center; color: var(--text-subtle); padding: 1rem; font-size: 0.8rem;">尚無雲端專注紀錄，完成一次計時後將自動記錄</div>`;
     } else {
       history.slice(0, 30).forEach(item => {
         const row = document.createElement('div');
         row.className = 'history-item';
         row.innerHTML = `
           <div>
-            <span style="font-weight: 600; color: var(--text-main);">${item.taskTitle}</span>
-            <div style="font-size: 0.7rem; color: var(--text-muted);">${item.dateStr} ${item.timeStr} · ${item.mode === 'pomodoro' ? '番茄鐘' : '自訂時長'}</div>
+            <span style="font-weight: 600; color: var(--text-main);">${escapeHtml(item.taskTitle)}</span>
+            <div style="font-size: 0.7rem; color: var(--text-muted);">${escapeHtml(item.dateStr)} ${escapeHtml(item.timeStr)} · ${item.mode === 'pomodoro' ? '番茄鐘' : '自訂時長'}</div>
           </div>
           <div style="display: flex; align-items: center; gap: 0.8rem;">
             <span style="color: var(--accent-primary); font-family: var(--font-mono); font-weight: 600;">+${item.durationMinutes}m</span>
@@ -763,9 +1045,15 @@ class App {
           </div>
         `;
 
-        row.querySelector('.btn-del-history').addEventListener('click', () => {
-          this.storage.deleteHistoryRecord(item.id);
-          this.renderStats();
+        row.querySelector('.btn-del-history').addEventListener('click', async () => {
+          try {
+            await this.storage.deleteHistoryRecord(item.id);
+            this.setDrawerError('stats-cloud-error', null);
+            this.renderStats();
+          } catch (err) {
+            this.setDrawerError('stats-cloud-error', err.message);
+            this.showToast(`❌ 刪除失敗：${err.message}`, true);
+          }
         });
 
         historyList.appendChild(row);
@@ -774,7 +1062,7 @@ class App {
   }
 
   // ==========================================
-  // Settings Module
+  // Settings Module (Local Browser Preferences)
   // ==========================================
   initSettingsUI() {
     const workInput = document.getElementById('setting-work-time');
@@ -791,17 +1079,15 @@ class App {
     autoBreaksCheck.checked = this.settings.autoStartBreaks;
     autoPomodoroCheck.checked = this.settings.autoStartPomodoro;
 
-    // Test Chime Button
     document.getElementById('btn-test-chime').addEventListener('click', () => {
       this.audio.playAlarm(alarmSelect.value);
     });
 
-    // Save Settings
     document.getElementById('btn-save-settings').addEventListener('click', () => {
       const updated = {
-        pomodoroWork: parseInt(workInput.value) || 25,
-        pomodoroShortBreak: parseInt(shortBreakInput.value) || 5,
-        pomodoroLongBreak: parseInt(longBreakInput.value) || 15,
+        pomodoroWork: parseInt(workInput.value, 10) || 25,
+        pomodoroShortBreak: parseInt(shortBreakInput.value, 10) || 5,
+        pomodoroLongBreak: parseInt(longBreakInput.value, 10) || 15,
         alarmSound: alarmSelect.value,
         autoStartBreaks: autoBreaksCheck.checked,
         autoStartPomodoro: autoPomodoroCheck.checked
@@ -861,7 +1147,6 @@ class App {
 
   bindKeyboardShortcuts() {
     window.addEventListener('keydown', (e) => {
-      // Ignore shortcuts if user is typing in input or textarea
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) {
         return;
       }
@@ -885,7 +1170,6 @@ class App {
 
   requestNotificationPermission() {
     if ('Notification' in window && Notification.permission === 'default') {
-      // Will request upon first timer start
       window.addEventListener('click', () => {
         if (Notification.permission === 'default') {
           Notification.requestPermission();
@@ -903,21 +1187,20 @@ class App {
     }
   }
 
-  showToast(message) {
+  showToast(message, isError = false) {
     const container = document.getElementById('toast-container');
     const toast = document.createElement('div');
-    toast.className = 'toast';
+    toast.className = isError ? 'toast error' : 'toast';
     toast.textContent = message;
     container.appendChild(toast);
     setTimeout(() => {
       toast.style.opacity = '0';
       toast.style.transition = 'opacity 0.3s ease';
       setTimeout(() => toast.remove(), 300);
-    }, 2800);
+    }, isError ? 4200 : 2800);
   }
 }
 
-// Start Application on DOM Ready
 window.addEventListener('DOMContentLoaded', () => {
   window.zenStudyApp = new App();
 });

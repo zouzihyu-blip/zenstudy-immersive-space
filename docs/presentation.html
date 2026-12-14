@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZenStudy 澄境 · 期末專題簡報 (CD000A 第 17 組)</title>
+  <style>
+    :root {
+      --bg-base: #090b10;
+      --bg-card: rgba(20, 24, 36, 0.85);
+      --bg-card-soft: rgba(255, 255, 255, 0.04);
+      --border-glass: rgba(255, 255, 255, 0.12);
+      --text-main: #f3f4f6;
+      --text-muted: #9ca3af;
+      --text-dim: #6b7280;
+      --sky: #38bdf8;
+      --amber: #fbbf24;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --font-sans: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "SF Mono", "Consolas", "Courier New", monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      background: #040507;
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 28px;
+      padding: 76px 20px 48px;
+    }
+
+    /* Interactive Review Toolbar (hidden when printing / PDF export) */
+    .preview-toolbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 54px;
+      background: rgba(12, 15, 22, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-glass);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      z-index: 1000;
+    }
+    .preview-toolbar-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .preview-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .tb-btn {
+      padding: 7px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--border-glass);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tb-btn.primary {
+      background: var(--sky);
+      color: #06101a;
+      border-color: var(--sky);
+    }
+
+    /* Fixed 16:9 Slide Canvas (1280 x 720) */
+    .slide {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      background: radial-gradient(circle at 85% 15%, rgba(56, 189, 248, 0.12), transparent 45%),
+                  radial-gradient(circle at 12% 85%, rgba(251, 191, 36, 0.10), transparent 45%),
+                  var(--bg-base);
+      border: 1px solid var(--border-glass);
+      border-radius: 12px;
+      overflow: hidden;
+      padding: 48px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .slide-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-glass);
+      padding-bottom: 14px;
+      margin-bottom: 22px;
+    }
+    .slide-kicker {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--sky);
+      margin-bottom: 4px;
+    }
+    .slide-title {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+      line-height: 1.2;
+    }
+    .slide-tag {
+      font-size: 13px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border-glass);
+      color: var(--text-muted);
+    }
+
+    .slide-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+      min-height: 0;
+    }
+
+    .slide-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--text-dim);
+      padding-top: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+    .page-num {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* Typography & Layout Helpers */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .grid-60-40 { display: grid; grid-template-columns: 1.35fr 1fr; gap: 24px; align-items: center; }
+    .grid-45-55 { display: grid; grid-template-columns: 0.9fr 1.1fr; gap: 24px; align-items: center; }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: 16px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card.soft {
+      background: var(--bg-card-soft);
+    }
+    .card.accent-sky { border-top: 3px solid var(--sky); }
+    .card.accent-amber { border-top: 3px solid var(--amber); }
+    .card.accent-emerald { border-top: 3px solid var(--emerald); }
+    .card.accent-rose { border-top: 3px solid var(--rose); }
+
+    .card-title {
+      font-size: 17px;
+      font-weight: 700;
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-text {
+      font-size: 14.5px;
+      line-height: 1.6;
+      color: var(--text-muted);
+    }
+    .card-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 14.5px;
+      line-height: 1.55;
+      color: var(--text-muted);
+    }
+    .card-list li strong {
+      color: #ffffff;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge.sky { background: rgba(56, 189, 248, 0.16); color: var(--sky); }
+    .badge.amber { background: rgba(251, 191, 36, 0.16); color: var(--amber); }
+    .badge.emerald { background: rgba(52, 211, 153, 0.16); color: var(--emerald); }
+    .badge.rose { background: rgba(251, 113, 133, 0.16); color: var(--rose); }
+
+    .screenshot-frame {
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+      background: #000;
+    }
+    .screenshot-frame img {
+      display: block;
+      width: 100%;
+      height: auto;
+      object-fit: cover;
+    }
+
+    /* Cover Slide Special Styling */
+    .cover-slide {
+      background: radial-gradient(circle at 75% 30%, rgba(56, 189, 248, 0.18), transparent 50%),
+                  radial-gradient(circle at 20% 80%, rgba(251, 191, 36, 0.14), transparent 50%),
+                  linear-gradient(135deg, #090b10 0%, #101522 100%);
+    }
+    .cover-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 16px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--sky);
+      font-size: 14px;
+      font-weight: 700;
+      margin-bottom: 18px;
+    }
+    .cover-h1 {
+      font-size: 56px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: #ffffff;
+      margin-bottom: 14px;
+    }
+    .cover-sub {
+      font-size: 22px;
+      color: var(--text-muted);
+      line-height: 1.5;
+      margin-bottom: 28px;
+    }
+    .cover-meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      margin-top: 8px;
+    }
+    .meta-box {
+      padding: 14px 18px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-glass);
+      border-radius: 12px;
+    }
+    .meta-label {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+    .meta-val {
+      font-size: 14.5px;
+      font-weight: 600;
+      color: #ffffff;
+      word-break: break-all;
+    }
+
+    /* Improvement Records Table/Blocks */
+    .change-box {
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: 14px;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .change-steps {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 14px;
+    }
+    .step-col {
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .step-col-label {
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      letter-spacing: 0.04em;
+    }
+    .step-col p {
+      font-size: 13.5px;
+      line-height: 1.55;
+      color: var(--text-muted);
+    }
+
+    /* Division of Labor Table */
+    table.work-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-card);
+      border: 1px solid var(--border-glass);
+      border-radius: 12px;
+      overflow: hidden;
+      font-size: 14px;
+    }
+    table.work-table th, table.work-table td {
+      padding: 12px 16px;
+      text-align: left;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      vertical-align: top;
+      line-height: 1.55;
+    }
+    table.work-table th {
+      background: rgba(255, 255, 255, 0.06);
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 13.5px;
+    }
+    table.work-table td {
+      color: var(--text-muted);
+    }
+
+    .usage-slot {
+      border: 1.5px dashed rgba(255, 255, 255, 0.22);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      height: 165px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      overflow: hidden;
+      position: relative;
+      text-align: center;
+      padding: 10px;
+    }
+    .usage-slot img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+    }
+    .usage-slot-hint {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .usage-slot-sub {
+      font-size: 11.5px;
+      color: var(--text-dim);
+    }
+
+    code {
+      font-family: var(--font-mono);
+      background: rgba(255, 255, 255, 0.08);
+      padding: 1px 6px;
+      border-radius: 5px;
+      color: #e5e7eb;
+      font-size: 0.9em;
+    }
+
+    /* Print / PDF Export Exact Page Layout */
+    @media print {
+      @page {
+        size: 1280px 720px;
+        margin: 0;
+      }
+      body {
+        background: var(--bg-base);
+        padding: 0;
+        gap: 0;
+        display: block;
+      }
+      .preview-toolbar {
+        display: none !important;
+      }
+      .slide {
+        width: 1280px;
+        height: 720px;
+        border: none;
+        border-radius: 0;
+        box-shadow: none;
+        page-break-after: always;
+        break-after: page;
+      }
+      .slide:last-child {
+        page-break-after: auto;
+        break-after: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Preview Toolbar -->
+  <div class="preview-toolbar">
+    <div class="preview-toolbar-left">
+      <span>🧘 ZenStudy 澄境 · 期末簡報預覽（共 12 頁 · 16:9）</span>
+    </div>
+    <div class="preview-toolbar-right">
+      <span style="font-size: 12px; color: var(--text-muted);">💡 可於第 11 頁點擊框格貼入「AI 使用量截圖」</span>
+      <button class="tb-btn primary" onclick="window.print()">🖨️ 列印 / 另存 PDF (≤ 3MB)</button>
+    </div>
+  </div>
+
+  <!-- ==================== SLIDE 1: COVER ==================== -->
+  <section class="slide cover-slide">
+    <div style="display: flex; justify-content: space-between; align-items: center;">
+      <span class="badge sky">115 學年度第 1 學期 · 商業設計系「自然科學與人工智慧」期末專題</span>
+      <span class="slide-tag">CD000A 第 17 組</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="grid-60-40">
+        <div>
+          <div class="cover-pill">🧘 AI Agent Vibe Coding 實作專題</div>
+          <h1 class="cover-h1">ZenStudy 澄境<br><span style="font-size: 38px; color: var(--sky);">單人沉浸式讀書空間</span></h1>
+          <p class="cover-sub">結合商業設計極簡美學、Web Audio 程序化自然聲學合成<br>與雲端資料庫同步的個人心流自習室</p>
+
+          <div class="cover-meta-grid">
+            <div class="meta-box">
+              <div class="meta-label">組員與分工</div>
+              <div class="meta-val">鄒粢伃（11533146）· 謝芸榛（11533147）</div>
+            </div>
+            <div class="meta-box">
+              <div class="meta-label">Vercel 正式上線網址</div>
+              <div class="meta-val" style="color: var(--sky);">zenstudy-immersive-space.vercel.app</div>
+            </div>
+            <div class="meta-box" style="grid-column: span 2;">
+              <div class="meta-label">GitHub 公開專案庫</div>
+              <div class="meta-val">https://github.com/zouzihyu-blip/zenstudy-immersive-space</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="screenshot-frame" style="transform: perspective(1000px) rotateY(-4deg);">
+          <img src="slides_assets/shot1_main.jpg" alt="ZenStudy 主畫面">
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>ZenStudy 澄境 · Solo Immersive Study Space</span>
+      <span class="page-num">01 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 2: MOTIVATION ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">01 · Design Motivation</div>
+        <h2 class="slide-title">選題動機：為什麼打造「單人沉浸式讀書空間」？</h2>
+      </div>
+      <span class="slide-tag">問題與設計哲學</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="grid-3">
+        <div class="card accent-rose">
+          <div class="card-title">📱 痛點一：數位干擾頻繁</div>
+          <p class="card-text">現代學生在筆電與平板前閱讀或做設計時，容易被通訊通知與繁雜視窗打斷，難以持續進入超過 20 分鐘的深度心流（Flow State）。</p>
+        </div>
+        <div class="card accent-amber">
+          <div class="card-title">🔊 痛點二：環境噪音與外連音訊限制</div>
+          <p class="card-text">在宿舍或咖啡廳常受雜音干擾；而免費白噪音網站常伴隨廣告、外部 MP3 載入失敗、斷網失效或循環接縫爆音。</p>
+        </div>
+        <div class="card accent-sky">
+          <div class="card-title">🎨 痛點三：缺乏美感與雲端同步</div>
+          <p class="card-text">市面上多數番茄鐘介面冰冷繁瑣、夜間眩光刺眼，且資料只存在單機，換台電腦或瀏覽器就無法延續讀書任務與筆記。</p>
+        </div>
+      </div>
+
+      <div class="card soft" style="flex-direction: row; align-items: center; justify-content: space-between; padding: 22px 28px; margin-top: 8px;">
+        <div>
+          <div style="font-size: 13px; color: var(--amber); font-weight: 700; margin-bottom: 4px;">核心設計哲學 · Less, but better（少，但是更好）</div>
+          <div style="font-size: 18px; font-weight: 700; color: #ffffff;">「一秒鐘將螢幕轉化為安靜、低眩光、隨開即用的私人自習室」</div>
+        </div>
+        <div style="text-align: right; font-size: 13.5px; color: var(--text-muted);">
+          目標受眾：設計系學生、考照衝刺者、遠距工作者<br>
+          設計原則：視覺留白 · 聽覺包覆 · 雲端隨身同步
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>ZenStudy 澄境 · 選題動機與受眾定位</span>
+      <span class="page-num">02 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 3: ARCHITECTURE & FEATURES ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">02 · System Architecture</div>
+        <h2 class="slide-title">系統架構與四大核心模組</h2>
+      </div>
+      <span class="slide-tag">從視覺、聽覺到雲端資料庫</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="grid-4">
+        <div class="card accent-sky">
+          <span class="badge sky">視覺氛圍</span>
+          <div class="card-title">🖼️ 多場景動態沉浸</div>
+          <ul class="card-list">
+            <li>• 內建 <strong>8 款精選氛圍場景</strong>（雨天咖啡廳、深夜東京、森林木屋等）</li>
+            <li>• 支援<strong>個人自訂場景 CRUD</strong></li>
+            <li>• 背景暗度（20%~100%）與景深模糊（0~16px）自由調節</li>
+          </ul>
+        </div>
+        <div class="card accent-amber">
+          <span class="badge amber">聲學合成</span>
+          <div class="card-title">🎵 8 軌環境音混音</div>
+          <ul class="card-list">
+            <li>• <strong>Web Audio API</strong> 即時演算法合成（零 MP3 依賴）</li>
+            <li>• 細雨、壁爐、海浪、咖啡廳、鍵盤、蟲鳴、雷鳴、白噪</li>
+            <li>• <strong>暖光 Lo-Fi 和弦</strong>＋西藏頌缽結束提示音</li>
+          </ul>
+        </div>
+        <div class="card accent-emerald">
+          <span class="badge emerald">時間節奏</span>
+          <div class="card-title">⏱️ 三大防休眠計時</div>
+          <ul class="card-list">
+            <li>• <strong>番茄鐘</strong>（25/5/15 分鐘循環）</li>
+            <li>• <strong>倒數計時</strong>（15~90 分鐘衝刺）</li>
+            <li>• <strong>正數碼表</strong>＋分頁標題即時連動</li>
+            <li>• <code>Date.now()</code> 防背景休眠飄移</li>
+          </ul>
+        </div>
+        <div class="card accent-rose">
+          <span class="badge rose">雲端 CRUD</span>
+          <div class="card-title">☁️ Neon PostgreSQL</div>
+          <ul class="card-list">
+            <li>• <strong>Vercel Serverless API</strong>（6 支端點）</li>
+            <li>• 待辦目標、隨手便箋、自訂場景、專注歷史雲端同步</li>
+            <li>• JSON 一鍵備份匯出與匯入</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card soft" style="padding: 16px 22px;">
+        <div style="font-size: 13.5px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center;">
+          <span><strong style="color: #fff;">技術棧：</strong>HTML5 + CSS3 Glassmorphism + Vanilla JS (零前端編譯依賴) ＋ Node.js Vercel Functions (<code>api/*.js</code>) ＋ <strong>Neon Serverless PostgreSQL</strong></span>
+          <span class="badge emerald">已通過跨瀏覽器驗收</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>ZenStudy 澄境 · 系統架構與核心模組</span>
+      <span class="page-num">03 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 4: LIVE DEMO 1 ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">03 · Live Demo ①</div>
+        <h2 class="slide-title">實機展示：曜石黑毛玻璃介面與場景聲學控制</h2>
+      </div>
+      <span class="slide-tag">正式網址實拍畫面</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="grid-60-40">
+        <div class="screenshot-frame">
+          <img src="slides_assets/shot1_main.jpg" alt="ZenStudy 雨天咖啡廳主畫面">
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="card accent-emerald">
+            <div class="card-title">🟢 即時雲端連線狀態燈</div>
+            <p class="card-text">左上方狀態膠囊即時顯示 <code>Neon PostgreSQL 已連線</code>；若網路斷線或資料庫未連線則切換紅燈並明確提示錯誤，絕不假裝成功。</p>
+          </div>
+          <div class="card accent-sky">
+            <div class="card-title">🎯 任務錨定與發光進度環</div>
+            <p class="card-text">計時器上方即時顯示當前專注任務與進度（<code>🍅 0/2</code>）；中央 SVG 向量圓環隨剩餘秒數平滑流動。</p>
+          </div>
+          <div class="card accent-amber">
+            <div class="card-title">🎚️ 底部直覺混音底座</div>
+            <p class="card-text">整合 8 軌獨立環境音滑桿、暖光 Lo-Fi 開關、主音量及畫面明暗／模糊濾鏡微調。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>Live Demo：https://zenstudy-immersive-space.vercel.app</span>
+      <span class="page-num">04 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 5: LIVE DEMO 2 (CLOUD CRUD) ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">04 · Live Demo ②</div>
+        <h2 class="slide-title">實機展示：雲端資料庫 CRUD 與跨瀏覽器同步</h2>
+      </div>
+      <span class="slide-tag">Neon PostgreSQL 持久化</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="grid-2">
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="screenshot-frame">
+            <img src="slides_assets/shot2_tasks.jpg" alt="待辦目標抽屜與深夜東京場景">
+          </div>
+          <div class="card soft" style="padding: 14px 18px;">
+            <div style="font-size: 15px; font-weight: 700; color: var(--sky);">📋 待辦目標 CRUD（切換至「深夜東京」場景）</div>
+            <p class="card-text" style="font-size: 13.5px;">支援新增任務、標籤分類、預估番茄數、<strong>✏️ 行內編輯修改</strong>、勾選完成與刪除；所有操作即時呼叫 <code>/api/tasks</code> 寫入 Neon。</p>
+          </div>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px;">
+          <div class="screenshot-frame">
+            <img src="slides_assets/shot3_notes.jpg" alt="雲端隨手便箋抽屜">
+          </div>
+          <div class="card soft" style="padding: 14px 18px;">
+            <div style="font-size: 15px; font-weight: 700; color: var(--amber);">📝 隨手便箋 CRUD（多色主題即時雲端同步）</div>
+            <p class="card-text" style="font-size: 13.5px;">支援 4 種設計色系便箋，輸入後自動防抖同步並顯示 <code>☁️ 已存於雲端</code>；不同瀏覽器重新整理皆可讀取同一份資料。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>跨瀏覽器驗收：Browser A 新增／編輯 → Browser B 讀取／修改／F5 重整／刪除完全一致</span>
+      <span class="page-num">05 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 6: LIVE DEMO 3 (ZEN & WEB AUDIO) ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">05 · Live Demo ③</div>
+        <h2 class="slide-title">實機展示：Zen 極簡專注模式與聲學合成原理</h2>
+      </div>
+      <span class="slide-tag">零干擾心流體驗</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="grid-45-55">
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div class="card accent-sky">
+            <div class="card-title">👁️ Zen 極簡沉浸模式（快捷鍵 <code>Z</code>）</div>
+            <p class="card-text">按下 <code>Z</code> 鍵或點擊「極簡專注」，0.28 秒內平滑淡出頂部列、音效底座與所有按鈕，僅保留微光計時環，滑鼠移至右上角即可一鍵退出。</p>
+          </div>
+          <div class="card accent-amber">
+            <div class="card-title">🔊 Web Audio API 原生聲學演算法</div>
+            <ul class="card-list">
+              <li>• <strong>細雨／咖啡廳</strong>：Pink Noise ＋ 帶通/低通濾波</li>
+              <li>• <strong>海浪潮汐</strong>：LFO（0.12 Hz，約 8.3 秒呼吸週期）調變振幅</li>
+              <li>• <strong>溫暖壁爐</strong>：Brown Noise 底噪 ＋ 隨機三角形爆裂脈衝</li>
+              <li>• <strong>西藏頌缽</strong>：220Hz 基頻疊加 <code>2.76x</code>、<code>5.4x</code> 泛音自然衰減 4.5 秒</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="screenshot-frame">
+          <img src="slides_assets/shot4_zen.jpg" alt="Zen 極簡專注模式">
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>快捷鍵支援：Space（開始/暫停）· Z / Esc（極簡模式）· F（全螢幕）· M（靜音）</span>
+      <span class="page-num">06 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 7: AI VIBE CODING PROCESS ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">06 · AI Agent Vibe Coding</div>
+        <h2 class="slide-title">AI 開發過程、關鍵提示詞與除錯實錄</h2>
+      </div>
+      <span class="slide-tag">Antigravity Agent 協作</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="grid-2">
+        <div class="card accent-sky">
+          <div class="card-title">💬 關鍵 Prompt 演進策略</div>
+          <ul class="card-list">
+            <li><strong>1. 設計語言對齊</strong>：「打造商業設計系標準的單人沉浸式讀書網站，深色曜石黑毛玻璃介面，可切換場景、環境音與計時模式。」</li>
+            <li><strong>2. 去外部依賴決策</strong>：「改用 Web Audio API 程序化合成雨聲與頌缽音效，避免外部 MP3 斷鏈或斷網失效。」</li>
+            <li><strong>3. 雲端規格升級</strong>：「將待辦、便箋、自訂場景與專注紀錄改寫為 Vercel Serverless API 串接 Neon PostgreSQL，並做跨瀏覽器實測。」</li>
+          </ul>
+        </div>
+
+        <div class="card accent-rose">
+          <div class="card-title">🐛 實際遭遇的問題與排除</div>
+          <ul class="card-list">
+            <li><strong>問題 A（ES Module 語法錯誤）</strong>：初版在傳統 script 載入含 <code>export</code> 的 JS，瀏覽器拋出 <code>SyntaxError</code> 導致頁面按鈕全數失效；改為全域掛載後修復。</li>
+            <li><strong>問題 B（設定無窮遞迴）</strong>：首次載入時 <code>getSettings()</code> 與 <code>saveSettings()</code> 互叫造成 <code>Maximum call stack</code>；重寫底層讀寫後解決。</li>
+            <li><strong>問題 C（Vercel 靜態路由覆蓋）</strong>：舊版 <code>vercel.json</code> 強制將所有路徑當靜態檔案，導致 <code>/api/*</code> 無法執行；升級為零設定後順利運作。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>AI 開發紀錄已去敏並上傳至 GitHub 公開保存</span>
+      <span class="page-num">07 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 8: DESIGN DECISIONS ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">07 · Design Decisions & Reflection</div>
+        <h2 class="slide-title">自主設計決定與技術選型反思</h2>
+      </div>
+      <span class="slide-tag">設計師視角的取捨</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="grid-2">
+        <div class="card accent-amber">
+          <div class="card-title">🎛️ 決策 1：光感與景深雙滑桿</div>
+          <p class="card-text">在夜間讀書時，高對比白底或過亮風景圖會造成眼睛疲勞。我們主動要求在底部控制列加入「背景亮度」與「背景模糊」即時滑桿，讓使用者能自行把背景壓暗虛化，確保前景文字與時間永遠清晰好讀。</p>
+        </div>
+        <div class="card accent-emerald">
+          <div class="card-title">🛡️ 決策 2：誠實的雲端錯誤反饋</div>
+          <p class="card-text">系統絕不在雲端 API 失敗時偷偷改存 <code>localStorage</code> 製造「假成功」。當未設定資料庫或斷網時，頁面頂部會亮起紅色警示並停止寫入，確保團隊與評審所見即為真實的雲端同步結果。</p>
+        </div>
+        <div class="card accent-sky">
+          <div class="card-title">⏱️ 決策 3：Delta Timing 時間戳架構</div>
+          <p class="card-text">瀏覽器會對背景分頁節流（Throttle）。我們改用 <code>expectedEndTime - Date.now()</code> 計算絕對時間差，即使同學切換分頁查資料 10 分鐘，切回來時間依然精準無誤差。</p>
+        </div>
+        <div class="card accent-rose">
+          <div class="card-title">🔒 決策 4：一次性 Seed 防覆寫保護</div>
+          <p class="card-text">為了讓示範資料在首次部署時出現，同時避免每次重啟或重整覆蓋掉使用者的真實資料，後端建立 <code>zen_meta</code> 旗標，確保僅在全新空庫時初始化一次。</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>ZenStudy 澄境 · 自主想法與設計決定</span>
+      <span class="page-num">08 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 9: IMPROVEMENTS 1 & 2 ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">08 · Improvement Records (1/2)</div>
+        <h2 class="slide-title">實際改善紀錄（一、二）</h2>
+      </div>
+      <span class="slide-tag">原本問題 → 改了什麼 → 怎麼確認</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="change-box">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong style="font-size: 16.5px; color: var(--sky);">改善一：解決瀏覽器背景分頁休眠導致計時器嚴重飄移</strong>
+          <span class="badge sky">計時精準度優化</span>
+        </div>
+        <div class="change-steps">
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--rose);">原本問題</div>
+            <p>初版使用傳統 <code>setInterval(fn, 1000)</code> 逐秒遞減，切換至後台查資料時因瀏覽器降頻，25 分鐘番茄鐘常延誤數分鐘才結束。</p>
+          </div>
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--amber);">改了什麼（設計決定）</div>
+            <p>重構 <code>js/timer.js</code>，改採 <code>Date.now()</code> 時間戳差值架構（Delta Timing），每次喚醒立即以真實時間計算剩餘秒數並每 250ms 校準。</p>
+          </div>
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--emerald);">怎麼確認（驗證結果與證據）</div>
+            <p>Chrome 實測開啟 25:00 後切至其他分頁 5 分鐘再切回，倒數精準落在 20:00，誤差小於 0.2 秒；分頁標題即時同步。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="change-box">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong style="font-size: 16.5px; color: var(--amber);">改善二：從外部 MP3 音檔轉向 Web Audio API 程序化聲學合成</strong>
+          <span class="badge amber">音訊穩定性與離線支援</span>
+        </div>
+        <div class="change-steps">
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--rose);">原本問題</div>
+            <p>外部免費音檔常遇 CORS 跨域阻擋或 404 失效，斷網時無法播放，且 MP3 循環交界處有明顯停頓爆音。</p>
+          </div>
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--amber);">改了什麼（設計決定）</div>
+            <p>建置 <code>js/audio-engine.js</code>，以粉紅／布朗噪音濾波、LFO 潮汐調變及泛音合成技術，即時演算法產生 8 軌環境音、Lo-Fi 和弦與頌缽。</p>
+          </div>
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--emerald);">怎麼確認（驗證結果與證據）</div>
+            <p>完全斷網離線狀態下測試雨聲與壁爐聲，點擊滑桿立即平滑發聲；連續播放 30 分鐘波形無接縫卡頓。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>佐證文件：docs/improvement-records.md</span>
+      <span class="page-num">09 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 10: IMPROVEMENTS 3 & 4 ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">08 · Improvement Records (2/2)</div>
+        <h2 class="slide-title">實際改善紀錄（三、四）</h2>
+      </div>
+      <span class="slide-tag">原本問題 → 改了什麼 → 怎麼確認</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="change-box">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong style="font-size: 16.5px; color: var(--emerald);">改善三：單機 LocalStorage 升級 Vercel Serverless ＋ Neon PostgreSQL 雲端 CRUD</strong>
+          <span class="badge emerald">v1.3 雲端與跨瀏覽器驗收</span>
+        </div>
+        <div class="change-steps">
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--rose);">原本問題</div>
+            <p>初期版任務、便箋、自訂場景僅存單機 <code>localStorage</code>，無法跨瀏覽器或跨裝置同步，不符 v1.3 雲端資料庫規定。</p>
+          </div>
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--amber);">改了什麼（設計決定）</div>
+            <p>建置 6 支 <code>api/*.js</code> 串接 Neon PostgreSQL，實作待辦（含 ✏️ 編輯）、便箋、自訂場景與專注紀錄完整 CRUD，失敗時顯示錯誤不假存本機。</p>
+          </div>
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--emerald);">怎麼確認（驗證結果與證據）</div>
+            <p>於正式網址執行 Browser A 新增任務/便箋 → 獨立 Browser B 讀取、編輯、F5 重整、刪除再重整，雙邊完全一致且控制台 0 錯誤。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="change-box">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong style="font-size: 16.5px; color: var(--sky);">改善四：降低視覺眩光與雜訊，導入深色毛玻璃與 Zen 極簡模式</strong>
+          <span class="badge sky">商業設計體驗優化</span>
+        </div>
+        <div class="change-steps">
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--rose);">原本問題</div>
+            <p>一般讀書工具充滿高對比邊框與過多按鈕，夜晚使用造成視覺疲勞，容易分散閱讀專注力。</p>
+          </div>
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--amber);">改了什麼（設計決定）</div>
+            <p>採用曜石黑磨砂玻璃語言，底部新增「背景亮度／模糊度」自訂滑桿，並設計按 <code>Z</code> 鍵一秒隱藏干擾面板的 Zen 極簡模式。</p>
+          </div>
+          <div class="step-col">
+            <div class="step-col-label" style="color: var(--emerald);">怎麼確認（驗證結果與證據）</div>
+            <p>實測「深夜東京」場景調降亮度至 40% 並按 <code>Z</code> 鍵，0.28 秒內平滑隱藏導覽列與底座，僅留時間與進度環（見第 6 頁截圖）。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>佐證文件：docs/improvement-records.md（已達至少 3 項之規定）</span>
+      <span class="page-num">10 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 11: DIVISION OF LABOR & AI USAGE ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">09 · Team Division & AI Usage</div>
+        <h2 class="slide-title">組員分工表與 AI 使用量佐證（第 11 頁）</h2>
+      </div>
+      <span class="slide-tag">對應交件系統 contributions</span>
+    </div>
+
+    <div class="slide-body">
+      <table class="work-table">
+        <thead>
+          <tr>
+            <th style="width: 120px;">組員姓名</th>
+            <th style="width: 105px;">學號</th>
+            <th style="width: 215px;">角色定位</th>
+            <th>實際負責項目與設計貢獻說明（對應交件系統 <code>work</code>）</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong style="color: #fff;">鄒粢伃</strong></td>
+            <td><code>11533146</code></td>
+            <td><span class="badge sky">架構與視覺／雲端部署</span></td>
+            <td>專案主體架構與整體深色毛玻璃介面設計、8 大精選場景庫建置、Web Audio API 自然音效合成器研發、Zen 極簡沉浸模式、Vercel 部署與 Neon PostgreSQL 雲端資料庫串接。</td>
+          </tr>
+          <tr>
+            <td><strong style="color: #fff;">謝芸榛</strong></td>
+            <td><code>11533147</code></td>
+            <td><span class="badge amber">資料 CRUD 與體驗測試</span></td>
+            <td>待辦目標與靈感便箋資料管理系統（CRUD 規格設計與前端整合）、三大計時邏輯測試、專注歷史數據分析與 JSON 備份功能驗證。</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <div style="margin-top: 6px;">
+        <div style="font-size: 13px; font-weight: 700; color: var(--sky); margin-bottom: 6px;">📸 共用 AI 開發帳號使用量截圖（鄒粢伃 11533146 ／ 謝芸榛 11533147 共用開發）</div>
+        <label class="usage-slot" style="height: 175px;" title="點擊可放入共用 AI 使用量截圖">
+          <input type="file" accept="image/*" style="display: none;" onchange="previewUsageImage(this)">
+          <span class="usage-slot-hint">🖼️ 預留版位：請貼上共用開發帳號之 AI 使用量截圖</span>
+          <span class="usage-slot-sub">（兩人皆使用鄒粢伃之 AI 帳號共同協作開發 · 於瀏覽器預覽時可直接點擊選取圖片置入）</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>第 11 頁為正式組員分工表與 AI 使用量截圖佐證頁</span>
+      <span class="page-num">11 / 12</span>
+    </div>
+  </section>
+
+  <!-- ==================== SLIDE 12: LEARNINGS & NEXT STEPS ==================== -->
+  <section class="slide">
+    <div class="slide-header">
+      <div>
+        <div class="slide-kicker">10 · Reflections & Future Roadmap</div>
+        <h2 class="slide-title">試用心得、未來規劃與致謝</h2>
+      </div>
+      <span class="slide-tag">Next Steps & Q&A</span>
+    </div>
+
+    <div class="slide-body">
+      <div class="grid-2">
+        <div class="card accent-emerald">
+          <div class="card-title">💡 實際試用心得與反思</div>
+          <ul class="card-list">
+            <li>• <strong>從「寫程式」轉向「產品設計」</strong>：透過 AI Agent Vibe Coding，我們能把精力放在商業設計系最重視的視覺層次、微互動流暢度與使用情境雕琢。</li>
+            <li>• <strong>真實輔助日常學習</strong>：在準備期末各科報告期間實際開啟「細雨＋壁爐」搭配 25 分鐘番茄鐘，專注度與完成率明顯提升。</li>
+            <li>• <strong>嚴謹驗收的重要</strong>：透過跨瀏覽器實測與誠實錯誤提示，體會到雲端資料一致性的價值。</li>
+          </ul>
+        </div>
+
+        <div class="card accent-sky">
+          <div class="card-title">🚀 下一版優先改進方向（v3.0）</div>
+          <ul class="card-list">
+            <li><strong>1. 多人同步線上自習室</strong>：透過房間代碼看見朋友或同學的專注狀態與在線人數，增添陪伴感。</li>
+            <li><strong>2. 串流音樂播放器整合</strong>：支援內嵌 Spotify／YouTube Music Lo-Fi 歌單卡片。</li>
+            <li><strong>3. AI 讀書摘要助手</strong>：在隨手便箋旁一鍵呼叫 AI 協助整理重點條列與複習題目。</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="card soft" style="text-align: center; padding: 24px; align-items: center;">
+        <div style="font-size: 26px; font-weight: 800; color: #ffffff;">感謝老師與各位同學聆聽 · 歡迎現場試用與提問 Q&amp;A</div>
+        <div style="font-size: 14.5px; color: var(--sky); margin-top: 4px;">
+          🌐 正式網站：https://zenstudy-immersive-space.vercel.app &nbsp;&nbsp;|&nbsp;&nbsp; 💻 GitHub：zouzihyu-blip/zenstudy-immersive-space
+        </div>
+      </div>
+    </div>
+
+    <div class="slide-footer">
+      <span>CD000A 第 17 組 · 鄒粢伃、謝芸榛</span>
+      <span class="page-num">12 / 12</span>
+    </div>
+  </section>
+
+  <script>
+    function previewUsageImage(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const slot = input.closest('.usage-slot');
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        // Keep the input element so user can re-upload if desired
+        const img = document.createElement('img');
+        img.src = e.target.result;
+        img.alt = 'AI 使用量截圖';
+        slot.querySelectorAll('span, img').forEach(el => el.remove());
+        slot.appendChild(img);
+        slot.style.borderStyle = 'solid';
+        slot.style.borderColor = 'rgba(52, 211, 153, 0.5)';
+      };
+      reader.readAsDataURL(file);
+    }
+  </script>
+</body>
+</html>

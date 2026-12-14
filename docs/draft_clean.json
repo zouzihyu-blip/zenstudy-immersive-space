@@ -1,31 +1,32 @@
 {
-    "revision":  4,
+    "revision":  8,
     "draft":  {
-                  "githubCreator":  "zouzihyu-blip",
+                  "githubCreator":  "鄒粢伃",
                   "contributions":  [
                                         {
-                                            "work":  "專案主體架構與整體深色毛玻璃介面設計、8 大精選場景庫建置、Web Audio API 自然音效合成器研發、Zen 極簡沉浸模式實作。",
+                                            "aiRecordUrls":  [
+                                                                 "https://github.com/zouzihyu-blip/zenstudy-immersive-space/blob/main/docs/ai-dev-record-1-architecture.md",
+                                                                 "https://github.com/zouzihyu-blip/zenstudy-immersive-space/blob/main/docs/ai-dev-record-2-cloud-db.md"
+                                                             ],
+                                            "work":  "專案主體架構與整體深色毛玻璃介面設計、8 大精選場景庫建置、Web Audio API 自然音效合成器研發、Zen 極簡沉浸模式、Vercel 部署與 Neon PostgreSQL 雲端資料庫串接。",
                                             "name":  "鄒粢伃",
-                                            "commitUrl":  "https://github.com/zouzihyu-blip/zenstudy-immersive-space/commit/7f0a913a3791d3937885b23e82596c1e760abc93",
-                                            "studentNo":  "11533146",
-                                            "evidenceUrls":  [
-
-                                                             ]
+                                            "studentNo":  "11533146"
                                         },
                                         {
-                                            "work":  "待辦目標與靈感便箋資料管理系統（CRUD 實作與 LocalStorage 整合）、三大計時邏輯測試、專注歷史數據分析與 JSON 備份功能驗證。",
-                                            "name":  "謝芸榛",
-                                            "evidenceUrls":  [
-
+                                            "aiRecordUrls":  [
+                                                                 "https://github.com/zouzihyu-blip/zenstudy-immersive-space/blob/main/docs/ai-dev-record-1-architecture.md",
+                                                                 "https://github.com/zouzihyu-blip/zenstudy-immersive-space/blob/main/docs/ai-dev-record-2-cloud-db.md"
                                                              ],
-                                            "commitUrl":  "https://github.com/zouzihyu-blip/zenstudy-immersive-space/commit/1be6af303f6c3984b24082f4b399ddeb50db6358"
+                                            "work":  "待辦目標與靈感便箋資料管理系統（CRUD 規格設計與前端整合）、三大計時邏輯測試、專注歷史數據分析與 JSON 備份功能驗證。",
+                                            "name":  "謝芸榛",
+                                            "studentNo":  "11533147"
                                         }
                                     ],
                   "vercelDeployer":  "鄒粢伃",
                   "title":  "ZenStudy 澄境 · 單人沉浸式讀書空間",
                   "repositoryUrl":  "https://github.com/zouzihyu-blip/zenstudy-immersive-space",
-                  "websiteUrl":  "https://zouzihyu-blip.github.io/zenstudy-immersive-space/",
-                  "designSummary":  "專為深度學習、考照衝刺與閱讀設計的個人沉浸式虛擬自習室。結合商業設計曜石黑毛玻璃（Glassmorphism）美學與 Web Audio API 8 軌程序化聲學合成技術，具備番茄鐘、倒數計時與碼表三大模式，並提供待辦目標、隨手便箋、自訂場景與專注歷史四大資料管理（CRUD）功能，支援一鍵按 Z 進入 Zen 極簡沉浸模式。",
+                  "websiteUrl":  "https://zenstudy-immersive-space.vercel.app",
+                  "designSummary":  "專為深度學習、考照衝刺與閱讀設計的個人沉浸式虛擬自習室。結合商業設計曜石黑毛玻璃（Glassmorphism）美學與 Web Audio API 8 軌程序化聲學合成技術，具備番茄鐘、倒數計時與碼表三大模式；後端採用 Vercel Serverless API 串接 Neon PostgreSQL 雲端資料庫，提供待辦目標、隨手便箋、自訂場景與專注歷史四大資料管理（CRUD）跨瀏覽器即時同步，並支援一鍵按 Z 進入 Zen 極簡沉浸模式。",
                   "changes":  [
                                   {
                                       "evidence":  "https://github.com/zouzihyu-blip/zenstudy-immersive-space/blob/main/docs/improvement-records.md",
@@ -41,9 +42,9 @@
                                   },
                                   {
                                       "evidence":  "https://github.com/zouzihyu-blip/zenstudy-immersive-space/blob/main/docs/improvement-records.md",
-                                      "before":  "傳統工具缺乏個人化資料管理，重新整理即丟失，未達期末加分之資料管理（CRUD）標準",
-                                      "result":  "新增任務與便箋後重新整理 F5 完整復原，JSON 備份檔可一鍵匯出並在無痕視窗成功匯入還原",
-                                      "decision":  "建置 LocalStorage 完整 CRUD 模組，包含待辦目標、彩色便箋、自訂場景與歷史紀錄，並加入 JSON 備份匯出入"
+                                      "before":  "初期版資料僅存於單機 localStorage，跨瀏覽器與跨裝置無法共用且不符 v1.3 雲端資料庫規範",
+                                      "result":  "於正式網址 https://zenstudy-immersive-space.vercel.app 通過兩獨立瀏覽器（Browser A 新增/編輯 → Browser B 讀取/編輯/F5重整/刪除/重整）跨環境驗證，控制台 0 錯誤",
+                                      "decision":  "建置 Vercel Serverless API（api/*.js）串接 Neon PostgreSQL 雲端資料庫，實作任務、便箋、自訂場景與專注紀錄完整 CRUD，失敗時誠實提示錯誤"
                                   },
                                   {
                                       "evidence":  "https://github.com/zouzihyu-blip/zenstudy-immersive-space/blob/main/docs/improvement-records.md",
